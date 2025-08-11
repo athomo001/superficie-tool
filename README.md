@@ -18,6 +18,9 @@ Una herramienta modular y robusta para reconocimiento de superficie de ataque qu
 - ✅ **Instalación automática de dependencias**
 - ✅ **Sistema de ayuda completo** con argparse
 - ✅ **Modo batch y modo interactivo**
+- ✅ **Menú organizado** con módulos básicos y especiales
+- ✅ **Detección automática de API Shodan** configurada
+- ✅ **Salida unificada** con timestamp y organización por módulos
 - ✅ **Manejo robusto de errores**
 - ✅ **Progreso visual con barras y colores**
 - ✅ **Validación de dominios**
@@ -47,6 +50,26 @@ pip install -r requirements.txt
 ## 🎯 Uso
 
 ### Modo Interactivo (Recomendado para principiantes)
+
+El modo interactivo presenta un menú organizado con:
+
+#### Opciones Básicas (1-5):
+- **[1]** DNS básico (A/AAAA/CNAME/NS/MX/TXT)
+- **[2]** ASN y prefijo (Team Cymru) por IP resuelta  
+- **[3]** HTTP: cadena de redirecciones + headers finales
+- **[4]** TLS: resumen de certificado (emisor/validez)
+- **[5]** Headers de seguridad (HSTS, CSP, XFO, etc.)
+- **[6]** Ejecutar TODO (módulos básicos 1→5)
+
+#### Opciones Especiales (7-9):
+- **[7]** Favicon hash (mmh3) + query de Shodan
+- **[8]** Favicon + búsqueda automática en Shodan (requiere API)
+- **[9]** Ejecutar TODO + Especiales (omite Shodan si no hay API)
+
+#### Configuración:
+- **[C]** Configurar API key de Shodan
+- **[0]** Salir
+
 ```bash
 # Básico
 python superficie.py targets.txt
@@ -99,7 +122,52 @@ stackoverflow.com
 
 ## 📊 Resultados
 
-Los resultados se guardan en el directorio `salida/` (o el especificado con `--output`):
+### Sistema de Salida Unificada v2.0
+
+Los resultados se guardan en un **archivo único** con timestamp en el directorio `salida/`:
+
+```
+salida/
+└── superficie_scan_20240810_143022.txt    # Archivo unificado con timestamp
+```
+
+#### Formato del archivo de salida:
+```
+=== SUPERFICIE SCAN RESULTS ===
+Fecha: 10/08/2024 14:30:22
+Targets: 3 dominios
+Archivo de targets: targets.txt
+
+========================================
+DOMAIN: example.com
+========================================
+
+=== DNS SCAN ===
+A: 93.184.216.34
+AAAA: 2606:2800:220:1:248:1893:25c8:1946
+NS: a.iana-servers.net, b.iana-servers.net
+MX: mail.example.com
+
+=== ASN SCAN ===
+ASN: AS15133
+Prefix: 93.184.216.0/24
+Country: US
+Registry: ARIN
+
+=== HTTP SCAN ===
+Final URL: https://www.example.com/
+Status: 200 OK
+Content-Type: text/html
+...
+
+========================================
+DOMAIN: another.com
+========================================
+...
+```
+
+### Sistema Anterior (v1.0)
+En versiones anteriores se creaban múltiples archivos:
 
 ```
 salida/
