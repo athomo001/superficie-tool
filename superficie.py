@@ -38,7 +38,7 @@ from core.asn_scanner import scan_asn
 from core.http_scanner import scan_http, scan_security_headers
 from core.tls_scanner import scan_tls
 from core.favicon_scanner import scan_favicon
-from core.shodan_scanner import scan_favicon as scan_shodan, setup_shodan_api_key
+from core.shodan_scanner import scan_favicon as scan_shodan, setup_shodan_api_key, get_shodan_api_key
 
 def setup_dependencies(auto_install: bool = False) -> bool:
     """Configura las dependencias necesarias"""
@@ -72,18 +72,28 @@ def print_banner():
 
 def show_menu() -> str:
     """Muestra el menú interactivo y retorna la opción elegida"""
+    # Verificar si hay API de Shodan configurada
+    has_shodan_api = get_shodan_api_key() is not None
+    
     menu = f"""
-{colorize_text('📋 OPCIONES DISPONIBLES:', 'cyan')}
+{colorize_text('📋 OPCIONES BÁSICAS:', 'cyan')}
 
 {colorize_text('[1]', 'yellow')} DNS básico (A/AAAA/CNAME/NS/MX/TXT)
 {colorize_text('[2]', 'yellow')} ASN y prefijo (Team Cymru) por IP resuelta  
 {colorize_text('[3]', 'yellow')} HTTP: cadena de redirecciones + headers finales
 {colorize_text('[4]', 'yellow')} TLS: resumen de certificado (emisor/validez)
 {colorize_text('[5]', 'yellow')} Headers de seguridad (HSTS, CSP, XFO, etc.)
-{colorize_text('[6]', 'yellow')} Favicon hash (mmh3) + query de Shodan
-{colorize_text('[7]', 'yellow')} Favicon + búsqueda automática en Shodan (requiere API)
-{colorize_text('[8]', 'yellow')} Ejecutar TODO (1→7)
-{colorize_text('[9]', 'cyan')} Configurar API key de Shodan
+{colorize_text('[6]', 'green')} Ejecutar TODO (módulos básicos 1→5)
+
+{colorize_text('📋 OPCIONES ESPECIALES:', 'magenta')}
+
+{colorize_text('[7]', 'cyan')} Favicon hash (mmh3) + query de Shodan
+{colorize_text('[8]', 'cyan')} Favicon + búsqueda automática en Shodan {'✅ (API configurada)' if has_shodan_api else '❌ (requiere API)'}
+{colorize_text('[9]', 'green')} Ejecutar TODO + Especiales {'(incluye Shodan API)' if has_shodan_api else '(sin Shodan API)'}
+
+{colorize_text('📋 CONFIGURACIÓN:', 'white')}
+
+{colorize_text('[C]', 'cyan')} Configurar API key de Shodan
 {colorize_text('[0]', 'red')} Salir
 
 """
@@ -158,40 +168,80 @@ def run_interactive_mode(domains: List[str], delay: float):
             print_status("Escaneo de headers completado", "success")
             
         elif option == "6":
+            print_status("Ejecutando módulos básicos (1→5)...", "info")
+            
+            basic_modules = [
+                ("DNS", scan_dns),
+                ("ASN", scan_asn), 
+                ("HTTP", scan_http),
+                ("TLS", scan_tls),
+                ("Headers", scan_security_headers)
+            ]
+            
+            for module_name, scan_func in basic_modules:
+                print_status(f"Ejecutando módulo {module_name}...", "info")
+                scan_func(domains, delay)
+                print_status(f"Módulo {module_name} completado", "success")
+            
+            print_status("¡Escaneo de módulos básicos finalizado!", "success")
+            
+        elif option == "7":
             if not dep_manager.is_available('mmh3'):
                 print_status("Para favicon hash instala: pip install mmh3", "warning")
             print_status("Iniciando escaneo de favicon...", "info")
             scan_favicon(domains, delay)
             print_status("Escaneo de favicon completado", "success")
             
-        elif option == "7":
+        elif option == "8":
             if not dep_manager.is_available('mmh3'):
                 print_status("Para favicon hash instala: pip install mmh3", "warning")
+            
+            # Verificar si hay API de Shodan configurada
+            api_key = get_shodan_api_key()
+            if not api_key:
+                print_status("❌ No se encontró API key de Shodan configurada", "warning")
+                print_status("Usa opción [C] para configurar la API key", "info")
+                continue
+                
             print_status("Iniciando escaneo de favicon con búsqueda en Shodan...", "info")
             scan_shodan(domains, delay, use_api=True)
             print_status("Escaneo de favicon con Shodan completado", "success")
             
-        elif option == "8":
+        elif option == "9":
             print_status("Ejecutando escaneo completo...", "info")
             
-            modules = [
+            # Módulos básicos siempre se ejecutan
+            basic_modules = [
                 ("DNS", scan_dns),
                 ("ASN", scan_asn), 
                 ("HTTP", scan_http),
                 ("TLS", scan_tls),
-                ("Headers", scan_security_headers),
-                ("Favicon", scan_favicon),
-                ("Shodan", lambda d, delay: scan_shodan(d, delay, use_api=True))
+                ("Headers", scan_security_headers)
             ]
             
-            for module_name, scan_func in modules:
+            # Módulos especiales
+            special_modules = [
+                ("Favicon", scan_favicon)
+            ]
+            
+            # Verificar si incluir Shodan API
+            api_key = get_shodan_api_key()
+            if api_key:
+                special_modules.append(("Shodan", lambda d, delay: scan_shodan(d, delay, use_api=True)))
+                print_status("✅ API de Shodan configurada - se incluirá búsqueda automática", "success")
+            else:
+                print_status("⚠️  API de Shodan no configurada - solo hash de favicon", "warning")
+            
+            all_modules = basic_modules + special_modules
+            
+            for module_name, scan_func in all_modules:
                 print_status(f"Ejecutando módulo {module_name}...", "info")
                 scan_func(domains, delay)
                 print_status(f"Módulo {module_name} completado", "success")
             
             print_status("¡Escaneo completo finalizado!", "success")
             
-        elif option == "9":
+        elif option.upper() == "C":
             setup_shodan_api_key()
             print()  # Línea en blanco después de configuración
             
@@ -217,15 +267,30 @@ def run_batch_mode(domains: List[str], delay: float, modules: List[str], use_sho
     }
     
     if 'all' in modules:
+        # Módulos básicos siempre incluidos
+        modules = ['dns', 'asn', 'http', 'tls', 'headers', 'favicon']
+        
+        # Verificar si incluir Shodan según configuración
         if use_shodan_api:
-            modules = ['dns', 'asn', 'http', 'tls', 'headers', 'shodan']
-        else:
-            modules = ['dns', 'asn', 'http', 'tls', 'headers', 'favicon']
+            api_key = get_shodan_api_key()
+            if api_key:
+                modules.append('shodan')
+                print_status("✅ API de Shodan configurada - se incluirá búsqueda automática", "success")
+            else:
+                print_status("⚠️  API de Shodan no configurada - se omitirá módulo Shodan", "warning")
+                print_status("Usa --setup-shodan para configurar la API key", "info")
     
     for module in modules:
         if module not in module_map:
             print_status(f"Módulo desconocido: {module}", "error")
             continue
+        
+        # Verificar dependencias específicas para Shodan
+        if module == 'shodan':
+            api_key = get_shodan_api_key()
+            if not api_key:
+                print_status("❌ Módulo Shodan omitido: API key no configurada", "warning")
+                continue
             
         module_name, scan_func = module_map[module]
         print_status(f"Ejecutando módulo {module_name}...", "info")
