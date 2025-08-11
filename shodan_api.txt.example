@@ -1,0 +1,11 @@
+# Crea un archivo llamado shodan_api.txt con tu API key de Shodan
+# 
+# 1. Ve a https://www.shodan.io
+# 2. Crea cuenta gratuita  
+# 3. Ve a https://account.shodan.io
+# 4. Copia tu API key
+# 5. Pégala aquí (reemplaza esta línea)
+#
+# Ejemplo: tu_api_key_aqui_sin_comillas
+#
+# NOTA: No subas este archivo a Git si contiene tu API key real

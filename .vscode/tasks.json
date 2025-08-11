@@ -1,0 +1,61 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Run Superficie Tool - Interactive",
+            "type": "shell",
+            "command": "python",
+            "args": ["superficie.py", "targets.txt"],
+            "group": "build",
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Run Superficie Tool - Batch All",
+            "type": "shell", 
+            "command": "python",
+            "args": ["superficie.py", "targets.txt", "--batch", "--modules", "all"],
+            "group": "build",
+            "presentation": {
+                "echo": true,
+                "reveal": "always", 
+                "focus": false,
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Install Dependencies",
+            "type": "shell",
+            "command": "python", 
+            "args": ["install.py"],
+            "group": "build",
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Show Help",
+            "type": "shell",
+            "command": "python",
+            "args": ["superficie.py", "--help"],
+            "group": "build",
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false, 
+                "panel": "new"
+            },
+            "problemMatcher": []
+        }
+    ]
+}

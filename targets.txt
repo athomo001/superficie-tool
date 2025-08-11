@@ -1,0 +1,20 @@
+# Archivo de ejemplo con dominios objetivo
+# Líneas que empiecen con # son comentarios y serán ignoradas
+
+# Dominios de ejemplo
+#google.com
+#github.com
+#stackoverflow.com
+
+# También acepta URLs completas
+#https://example.com
+
+# Puedes agregar más dominios aquí, uno por línea
+# Recuerda descomentar removiendo el # al inicio de la línea
+#https://httpbin.org
+
+# Dominios con IDN (internacionalización) 
+# xn--fsq.xn--0zwm56d
+
+# Puedes agregar tantos como necesites
+# Un dominio por línea
