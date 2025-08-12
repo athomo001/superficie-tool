@@ -29,7 +29,8 @@ from config import Config
 from utils.dependencies import dep_manager
 from utils.common import (
     load_targets, to_domain_and_url, validate_domain, 
-    print_status, colorize_text, ensure_dir, initialize_unified_output
+    print_status, colorize_text, ensure_dir, initialize_unified_output,
+    group_domains_by_parent, format_domain_groups, append_to_unified_output
 )
 
 # Importar módulos principales
@@ -38,6 +39,7 @@ from core.asn_scanner import scan_asn
 from core.http_scanner import scan_http, scan_security_headers
 from core.tls_scanner import scan_tls
 from core.favicon_scanner import scan_favicon
+from core.port_scanner import scan_ports
 from core.shodan_scanner import scan_favicon as scan_shodan, setup_shodan_api_key, get_shodan_api_key
 
 def setup_dependencies(auto_install: bool = False) -> bool:
@@ -83,16 +85,18 @@ def show_menu() -> str:
 {colorize_text('[3]', 'yellow')} HTTP: cadena de redirecciones + headers finales
 {colorize_text('[4]', 'yellow')} TLS: resumen de certificado (emisor/validez)
 {colorize_text('[5]', 'yellow')} Headers de seguridad (HSTS, CSP, XFO, etc.)
-{colorize_text('[6]', 'green')} Ejecutar TODO (módulos básicos 1→5)
+{colorize_text('[6]', 'yellow')} Puertos peligrosos (SSH, FTP, DB, etc.)
+{colorize_text('[7]', 'green')} Ejecutar TODO (módulos básicos 1→6)
 
 {colorize_text('📋 OPCIONES ESPECIALES:', 'magenta')}
 
-{colorize_text('[7]', 'cyan')} Favicon hash (mmh3) + query de Shodan
-{colorize_text('[8]', 'cyan')} Favicon + búsqueda automática en Shodan {'✅ (API configurada)' if has_shodan_api else '❌ (requiere API)'}
-{colorize_text('[9]', 'green')} Ejecutar TODO + Especiales {'(incluye Shodan API)' if has_shodan_api else '(sin Shodan API)'}
+{colorize_text('[8]', 'cyan')} Favicon hash (mmh3) + query de Shodan
+{colorize_text('[9]', 'cyan')} Favicon + búsqueda automática en Shodan {'✅ (API configurada)' if has_shodan_api else '❌ (requiere API)'}
+{colorize_text('[A]', 'green')} Ejecutar TODO + Especiales {'(incluye Shodan API)' if has_shodan_api else '(sin Shodan API)'}
 
-{colorize_text('📋 CONFIGURACIÓN:', 'white')}
+{colorize_text('📋 ANÁLISIS:', 'white')}
 
+{colorize_text('[G]', 'cyan')} Mostrar agrupación por dominio padre
 {colorize_text('[C]', 'cyan')} Configurar API key de Shodan
 {colorize_text('[0]', 'red')} Salir
 
@@ -133,6 +137,11 @@ def run_interactive_mode(domains: List[str], delay: float):
     ensure_dir(Config.OUTPUT_DIR)
     initialize_unified_output()
     
+    # Mostrar agrupación inicial
+    domain_groups = group_domains_by_parent(domains)
+    group_lines = format_domain_groups(domain_groups)
+    append_to_unified_output("ANÁLISIS_INICIAL", "AGRUPACIÓN POR DOMINIO", group_lines)
+    
     while True:
         option = show_menu()
         
@@ -168,14 +177,20 @@ def run_interactive_mode(domains: List[str], delay: float):
             print_status("Escaneo de headers completado", "success")
             
         elif option == "6":
-            print_status("Ejecutando módulos básicos (1→5)...", "info")
+            print_status("Iniciando escaneo de puertos peligrosos...", "info")
+            scan_ports(domains, delay)
+            print_status("Escaneo de puertos completado", "success")
+            
+        elif option == "7":
+            print_status("Ejecutando módulos básicos (1→6)...", "info")
             
             basic_modules = [
                 ("DNS", scan_dns),
                 ("ASN", scan_asn), 
                 ("HTTP", scan_http),
                 ("TLS", scan_tls),
-                ("Headers", scan_security_headers)
+                ("Headers", scan_security_headers),
+                ("Puertos", scan_ports)
             ]
             
             for module_name, scan_func in basic_modules:
@@ -185,14 +200,14 @@ def run_interactive_mode(domains: List[str], delay: float):
             
             print_status("¡Escaneo de módulos básicos finalizado!", "success")
             
-        elif option == "7":
+        elif option == "8":
             if not dep_manager.is_available('mmh3'):
                 print_status("Para favicon hash instala: pip install mmh3", "warning")
             print_status("Iniciando escaneo de favicon...", "info")
             scan_favicon(domains, delay)
             print_status("Escaneo de favicon completado", "success")
             
-        elif option == "8":
+        elif option == "9":
             if not dep_manager.is_available('mmh3'):
                 print_status("Para favicon hash instala: pip install mmh3", "warning")
             
@@ -207,7 +222,7 @@ def run_interactive_mode(domains: List[str], delay: float):
             scan_shodan(domains, delay, use_api=True)
             print_status("Escaneo de favicon con Shodan completado", "success")
             
-        elif option == "9":
+        elif option.upper() == "A":
             print_status("Ejecutando escaneo completo...", "info")
             
             # Módulos básicos siempre se ejecutan
@@ -216,7 +231,8 @@ def run_interactive_mode(domains: List[str], delay: float):
                 ("ASN", scan_asn), 
                 ("HTTP", scan_http),
                 ("TLS", scan_tls),
-                ("Headers", scan_security_headers)
+                ("Headers", scan_security_headers),
+                ("Puertos", scan_ports)
             ]
             
             # Módulos especiales
@@ -241,6 +257,21 @@ def run_interactive_mode(domains: List[str], delay: float):
             
             print_status("¡Escaneo completo finalizado!", "success")
             
+        elif option.upper() == "G":
+            print_status("Mostrando agrupación por dominio padre...", "info")
+            domain_groups = group_domains_by_parent(domains)
+            group_lines = format_domain_groups(domain_groups)
+            
+            # Mostrar en pantalla
+            print()
+            for line in group_lines:
+                print(line)
+            print()
+            
+            # También guardar en archivo
+            append_to_unified_output("ANÁLISIS", "AGRUPACIÓN POR DOMINIO", group_lines)
+            print_status("Agrupación guardada en archivo de salida", "success")
+            
         elif option.upper() == "C":
             setup_shodan_api_key()
             print()  # Línea en blanco después de configuración
@@ -255,12 +286,18 @@ def run_batch_mode(domains: List[str], delay: float, modules: List[str], use_sho
     ensure_dir(Config.OUTPUT_DIR)
     initialize_unified_output()
     
+    # Agregar agrupación inicial
+    domain_groups = group_domains_by_parent(domains)
+    group_lines = format_domain_groups(domain_groups)
+    append_to_unified_output("ANÁLISIS_INICIAL", "AGRUPACIÓN POR DOMINIO", group_lines)
+    
     module_map = {
         'dns': ('DNS', scan_dns),
         'asn': ('ASN', scan_asn),
         'http': ('HTTP', scan_http), 
         'tls': ('TLS', scan_tls),
         'headers': ('Headers de seguridad', scan_security_headers),
+        'ports': ('Puertos peligrosos', scan_ports),
         'favicon': ('Favicon', scan_favicon),
         'shodan': ('Favicon + Shodan', lambda d, delay: scan_shodan(d, delay, use_api=True)),
         'all': ('Todos los módulos', None)
@@ -268,7 +305,7 @@ def run_batch_mode(domains: List[str], delay: float, modules: List[str], use_sho
     
     if 'all' in modules:
         # Módulos básicos siempre incluidos
-        modules = ['dns', 'asn', 'http', 'tls', 'headers', 'favicon']
+        modules = ['dns', 'asn', 'http', 'tls', 'headers', 'ports', 'favicon']
         
         # Verificar si incluir Shodan según configuración
         if use_shodan_api:
@@ -351,7 +388,7 @@ Formato del archivo de targets:
     parser.add_argument(
         '--modules', '-m',
         nargs='+',
-        choices=['dns', 'asn', 'http', 'tls', 'headers', 'favicon', 'shodan', 'all'],
+        choices=['dns', 'asn', 'http', 'tls', 'headers', 'ports', 'favicon', 'shodan', 'all'],
         default=['all'],
         help='Módulos a ejecutar en modo batch (default: all)'
     )

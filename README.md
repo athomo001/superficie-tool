@@ -10,6 +10,7 @@ Una herramienta modular y robusta para reconocimiento de superficie de ataque qu
 - **HTTP**: Cadena de redirecciones y headers
 - **TLS**: Análisis de certificados SSL/TLS
 - **Headers de Seguridad**: HSTS, CSP, X-Frame-Options, etc.
+- **Puertos Peligrosos**: Detección de servicios expuestos (SSH, FTP, DB, etc.)
 - **Favicon**: Hash mmh3 para búsquedas en Shodan
 - **Shodan**: Búsquedas automáticas en Shodan (requiere API key)
 
@@ -24,7 +25,8 @@ Una herramienta modular y robusta para reconocimiento de superficie de ataque qu
 - ✅ **Manejo robusto de errores**
 - ✅ **Progreso visual con barras y colores**
 - ✅ **Validación de dominios**
-- ✅ **Configuración centralizada**
+- ✅ **Agrupación por dominio padre** para mejor organización de informes
+- ✅ **Detección de puertos peligrosos** con recomendaciones de seguridad
 
 ## 📦 Instalación
 
@@ -53,20 +55,22 @@ pip install -r requirements.txt
 
 El modo interactivo presenta un menú organizado con:
 
-#### Opciones Básicas (1-5):
+#### Opciones Básicas (1-6):
 - **[1]** DNS básico (A/AAAA/CNAME/NS/MX/TXT)
 - **[2]** ASN y prefijo (Team Cymru) por IP resuelta  
 - **[3]** HTTP: cadena de redirecciones + headers finales
 - **[4]** TLS: resumen de certificado (emisor/validez)
 - **[5]** Headers de seguridad (HSTS, CSP, XFO, etc.)
-- **[6]** Ejecutar TODO (módulos básicos 1→5)
+- **[6]** Puertos peligrosos (SSH, FTP, DB, etc.)
+- **[7]** Ejecutar TODO (módulos básicos 1→6)
 
-#### Opciones Especiales (7-9):
-- **[7]** Favicon hash (mmh3) + query de Shodan
-- **[8]** Favicon + búsqueda automática en Shodan (requiere API)
-- **[9]** Ejecutar TODO + Especiales (omite Shodan si no hay API)
+#### Opciones Especiales (8-A):
+- **[8]** Favicon hash (mmh3) + query de Shodan
+- **[9]** Favicon + búsqueda automática en Shodan (requiere API)
+- **[A]** Ejecutar TODO + Especiales (omite Shodan si no hay API)
 
-#### Configuración:
+#### Análisis:
+- **[G]** Mostrar agrupación por dominio padre
 - **[C]** Configurar API key de Shodan
 - **[0]** Salir
 
@@ -181,6 +185,67 @@ salida/
 └── favicon/       # Hashes de favicon
 ```
 
+## 🔐 Escaneo de Puertos Peligrosos
+
+### Detección Automática
+El módulo de puertos escanea automáticamente servicios comúnmente expuestos que pueden representar riesgos de seguridad:
+
+#### Puertos Críticos:
+- **Puerto 23 (Telnet)** - Protocolo sin cifrado
+- **Puerto 6379 (Redis)** - Base de datos sin autenticación por defecto
+- **Puerto 2375 (Docker API)** - Control de contenedores sin TLS
+- **Puerto 6443 (Kubernetes API)** - Control total del cluster K8s
+
+#### Puertos de Alto Riesgo:
+- **Puerto 22 (SSH)** - Acceso directo al sistema
+- **Puerto 21 (FTP)** - Transferencia sin cifrado
+- **Puerto 3306 (MySQL)** - Base de datos expuesta
+- **Puerto 5432 (PostgreSQL)** - Base de datos expuesta
+- **Puerto 3389 (RDP)** - Escritorio remoto Windows
+
+#### Información Proporcionada:
+- 🚨 **Nivel de riesgo** (Crítico/Alto/Medio)
+- 📝 **Descripción del peligro**
+- 🔧 **Recomendaciones de mitigación**
+- 🔄 **Puertos alternativos** (ej: SSH en 2222 en lugar de 22)
+
+### Ejemplo de Salida:
+```
+🚨 PUERTO 22 - SSH [ALTO]
+   📝 Descripción: Acceso SSH directo - objetivo común de ataques de fuerza bruta
+   🔧 Mitigación: Usar puerto no estándar, autenticación por clave, fail2ban
+   🔄 Puertos alternativos: 2222, 2022, 22022
+```
+
+## 📊 Agrupación por Dominio Padre
+
+### Organización Inteligente
+La herramienta agrupa automáticamente los dominios por su dominio padre para mejor organización:
+
+#### Ejemplo de Agrupación:
+```
+🏢 DOMINIO PADRE: unab.cl
+   📈 Total subdominios: 4
+   📋 Lista:
+      • unab.cl (dominio principal)
+      • biblioteca.unab.cl
+      • portal.unab.cl
+      • alumniunab.cl
+
+🏢 DOMINIO PADRE: google.com  
+   📈 Total subdominios: 3
+   📋 Lista:
+      • google.com (dominio principal)
+      • mail.google.com
+      • drive.google.com
+```
+
+#### Ventajas:
+- 📋 **Informes organizados** por entidad/empresa
+- 🎯 **Análisis focalizado** por dominio principal
+- 📈 **Visión de superficie de ataque** por organización
+- 🔍 **Identificación de subdominios** relacionados
+
 ## 🔧 Módulos Disponibles
 
 | Módulo | Descripción | Dependencias |
@@ -190,6 +255,7 @@ salida/
 | `http` | Redirecciones y headers | `requests` |
 | `tls` | Certificados SSL/TLS | Ninguna extra |
 | `headers` | Headers de seguridad | `requests` |
+| `ports` | Puertos peligrosos | Ninguna extra |
 | `favicon` | Hash mmh3 para Shodan | `mmh3`, `requests` |
 | `shodan` | Búsquedas automáticas en Shodan | `shodan`, API key |
 
@@ -249,6 +315,22 @@ python superficie.py targets.txt \
   --batch \
   --modules dns tls \
   --delay 0.5
+```
+
+### Escaneo de puertos peligrosos solamente
+```bash
+python superficie.py targets.txt \
+  --batch \
+  --modules ports \
+  --delay 0.2
+```
+
+### Análisis completo con puertos
+```bash
+python superficie.py targets.txt \
+  --batch \
+  --modules dns asn http tls headers ports \
+  --delay 1.0
 ```
 
 ## 🐛 Solución de Problemas

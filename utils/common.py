@@ -5,7 +5,7 @@ import os
 import re
 import sys
 from urllib.parse import urlparse
-from typing import List, Tuple
+from typing import List, Tuple, Dict
 from utils.dependencies import dep_manager
 from config import Config
 
@@ -76,6 +76,74 @@ def write_lines(path: str, lines: List[str]):
             f.write("\n".join(lines) + ("\n" if lines else ""))
     except Exception as e:
         print(f"⚠️  Error escribiendo archivo {path}: {e}")
+
+def get_parent_domain(domain: str) -> str:
+    """Extrae el dominio padre de un subdominio"""
+    # Lista de TLDs especiales que requieren 3 niveles
+    special_tlds = [
+        '.com.ar', '.com.br', '.com.mx', '.com.co', '.com.pe', '.com.cl',
+        '.co.uk', '.co.za', '.co.jp', '.co.kr', '.co.in',
+        '.org.uk', '.org.ar', '.org.br',
+        '.net.ar', '.net.br', '.net.mx',
+        '.edu.ar', '.edu.br', '.edu.mx', '.edu.co', '.edu.pe', '.edu.cl',
+        '.gov.ar', '.gov.br', '.gov.mx', '.gov.co', '.gov.pe', '.gov.cl',
+        '.mil.ar', '.mil.br', '.mil.mx',
+        '.gob.ar', '.gob.mx', '.gob.pe', '.gob.cl'
+    ]
+    
+    domain = domain.lower().strip()
+    
+    # Verificar si tiene TLD especial
+    for tld in special_tlds:
+        if domain.endswith(tld):
+            parts = domain.split('.')
+            if len(parts) >= 3:
+                # Para TLD especial, tomar los últimos 3 componentes
+                return '.'.join(parts[-3:])
+            return domain
+    
+    # Para TLD normal, tomar los últimos 2 componentes
+    parts = domain.split('.')
+    if len(parts) >= 2:
+        return '.'.join(parts[-2:])
+    
+    return domain
+
+def group_domains_by_parent(domains: List[str]) -> Dict[str, List[str]]:
+    """Agrupa dominios por su dominio padre"""
+    from collections import defaultdict
+    
+    groups = defaultdict(list)
+    
+    for domain in domains:
+        # Extraer dominio base (sin protocolo ni path)
+        clean_domain, _ = to_domain_and_url(domain)
+        parent = get_parent_domain(clean_domain)
+        groups[parent].append(clean_domain)
+    
+    return dict(groups)
+
+def format_domain_groups(domain_groups: Dict[str, List[str]]) -> List[str]:
+    """Formatea grupos de dominios para mostrar"""
+    lines = []
+    lines.append("📊 AGRUPACIÓN POR DOMINIO PADRE")
+    lines.append("=" * 50)
+    lines.append("")
+    
+    for parent_domain, subdomains in sorted(domain_groups.items()):
+        lines.append(f"🏢 DOMINIO PADRE: {parent_domain}")
+        lines.append(f"   📈 Total subdominios: {len(subdomains)}")
+        lines.append("   📋 Lista:")
+        
+        for subdomain in sorted(set(subdomains)):  # Remover duplicados y ordenar
+            if subdomain == parent_domain:
+                lines.append(f"      • {subdomain} (dominio principal)")
+            else:
+                lines.append(f"      • {subdomain}")
+        
+        lines.append("")
+    
+    return lines
 
 def append_to_unified_output(domain: str, module_name: str, content: List[str]):
     """Agrega contenido al archivo de salida unificado"""
