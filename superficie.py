@@ -40,6 +40,10 @@ from core.http_scanner import scan_http, scan_security_headers
 from core.tls_scanner import scan_tls
 from core.favicon_scanner import scan_favicon
 from core.port_scanner import scan_ports
+from core.whois_scanner import scan_whois
+from core.subdomain_scanner import scan_subdomains
+from core.tech_scanner import scan_technologies
+from core.geolocation_scanner import scan_geolocation
 from core.shodan_scanner import scan_favicon as scan_shodan, setup_shodan_api_key, get_shodan_api_key
 
 def setup_dependencies(auto_install: bool = False) -> bool:
@@ -78,7 +82,7 @@ def show_menu() -> str:
     has_shodan_api = get_shodan_api_key() is not None
     
     menu = f"""
-{colorize_text('📋 OPCIONES BÁSICAS:', 'cyan')}
+{colorize_text('📋 MÓDULOS BÁSICOS:', 'cyan')}
 
 {colorize_text('[1]', 'yellow')} DNS básico (A/AAAA/CNAME/NS/MX/TXT)
 {colorize_text('[2]', 'yellow')} ASN y prefijo (Team Cymru) por IP resuelta  
@@ -86,13 +90,20 @@ def show_menu() -> str:
 {colorize_text('[4]', 'yellow')} TLS: resumen de certificado (emisor/validez)
 {colorize_text('[5]', 'yellow')} Headers de seguridad (HSTS, CSP, XFO, etc.)
 {colorize_text('[6]', 'yellow')} Puertos peligrosos (SSH, FTP, DB, etc.)
-{colorize_text('[7]', 'green')} Ejecutar TODO (módulos básicos 1→6)
 
-{colorize_text('📋 OPCIONES ESPECIALES:', 'magenta')}
+{colorize_text('📋 RECONOCIMIENTO PASIVO (Sin API):', 'green')}
 
-{colorize_text('[8]', 'cyan')} Favicon hash (mmh3) + query de Shodan
-{colorize_text('[9]', 'cyan')} Favicon + búsqueda automática en Shodan {'✅ (API configurada)' if has_shodan_api else '❌ (requiere API)'}
-{colorize_text('[A]', 'green')} Ejecutar TODO + Especiales {'(incluye Shodan API)' if has_shodan_api else '(sin Shodan API)'}
+{colorize_text('[7]', 'green')} WHOIS detallado (registrar, fechas, contactos)
+{colorize_text('[8]', 'green')} Subdominios via crt.sh y CertSpotter
+{colorize_text('[9]', 'green')} Tecnologías web (frameworks, CMS, librerías)
+{colorize_text('[10]', 'green')} Geolocalización IP (país, ciudad, ISP)
+{colorize_text('[11]', 'cyan')} Ejecutar TODO Básico + Pasivo (1→10)
+
+{colorize_text('📋 MÓDULOS ESPECIALES:', 'magenta')}
+
+{colorize_text('[12]', 'cyan')} Favicon hash (mmh3) + query de Shodan
+{colorize_text('[13]', 'cyan')} Favicon + búsqueda automática en Shodan {'✅ (API configurada)' if has_shodan_api else '❌ (requiere API)'}
+{colorize_text('[A]', 'green')} Ejecutar TODO COMPLETO {'(incluye Shodan API)' if has_shodan_api else '(sin Shodan API)'}
 
 {colorize_text('📋 ANÁLISIS:', 'white')}
 
@@ -182,32 +193,56 @@ def run_interactive_mode(domains: List[str], delay: float):
             print_status("Escaneo de puertos completado", "success")
             
         elif option == "7":
-            print_status("Ejecutando módulos básicos (1→6)...", "info")
+            print_status("Iniciando escaneo WHOIS...", "info")
+            scan_whois(domains, delay)
+            print_status("Escaneo WHOIS completado", "success")
             
-            basic_modules = [
+        elif option == "8":
+            print_status("Iniciando búsqueda de subdominios...", "info")
+            scan_subdomains(domains, delay)
+            print_status("Búsqueda de subdominios completada", "success")
+            
+        elif option == "9":
+            print_status("Iniciando detección de tecnologías...", "info")
+            scan_technologies(domains, delay)
+            print_status("Detección de tecnologías completada", "success")
+            
+        elif option == "10":
+            print_status("Iniciando geolocalización IP...", "info")
+            scan_geolocation(domains, delay)
+            print_status("Geolocalización IP completada", "success")
+            
+        elif option == "11":
+            print_status("Ejecutando módulos básicos + reconocimiento pasivo (1→10)...", "info")
+            
+            all_basic_modules = [
                 ("DNS", scan_dns),
                 ("ASN", scan_asn), 
                 ("HTTP", scan_http),
                 ("TLS", scan_tls),
                 ("Headers", scan_security_headers),
-                ("Puertos", scan_ports)
+                ("Puertos", scan_ports),
+                ("WHOIS", scan_whois),
+                ("Subdominios", scan_subdomains),
+                ("Tecnologías", scan_technologies),
+                ("Geolocalización", scan_geolocation)
             ]
             
-            for module_name, scan_func in basic_modules:
+            for module_name, scan_func in all_basic_modules:
                 print_status(f"Ejecutando módulo {module_name}...", "info")
                 scan_func(domains, delay)
                 print_status(f"Módulo {module_name} completado", "success")
             
-            print_status("¡Escaneo de módulos básicos finalizado!", "success")
+            print_status("¡Escaneo completo de módulos básicos + pasivos finalizado!", "success")
             
-        elif option == "8":
+        elif option == "12":
             if not dep_manager.is_available('mmh3'):
                 print_status("Para favicon hash instala: pip install mmh3", "warning")
             print_status("Iniciando escaneo de favicon...", "info")
             scan_favicon(domains, delay)
             print_status("Escaneo de favicon completado", "success")
             
-        elif option == "9":
+        elif option == "13":
             if not dep_manager.is_available('mmh3'):
                 print_status("Para favicon hash instala: pip install mmh3", "warning")
             
@@ -223,16 +258,20 @@ def run_interactive_mode(domains: List[str], delay: float):
             print_status("Escaneo de favicon con Shodan completado", "success")
             
         elif option.upper() == "A":
-            print_status("Ejecutando escaneo completo...", "info")
+            print_status("Ejecutando escaneo COMPLETO (todos los módulos)...", "info")
             
-            # Módulos básicos siempre se ejecutan
-            basic_modules = [
+            # Todos los módulos básicos y pasivos
+            all_modules = [
                 ("DNS", scan_dns),
                 ("ASN", scan_asn), 
                 ("HTTP", scan_http),
                 ("TLS", scan_tls),
                 ("Headers", scan_security_headers),
-                ("Puertos", scan_ports)
+                ("Puertos", scan_ports),
+                ("WHOIS", scan_whois),
+                ("Subdominios", scan_subdomains),
+                ("Tecnologías", scan_technologies),
+                ("Geolocalización", scan_geolocation)
             ]
             
             # Módulos especiales
@@ -248,14 +287,14 @@ def run_interactive_mode(domains: List[str], delay: float):
             else:
                 print_status("⚠️  API de Shodan no configurada - solo hash de favicon", "warning")
             
-            all_modules = basic_modules + special_modules
+            complete_modules = all_modules + special_modules
             
-            for module_name, scan_func in all_modules:
+            for module_name, scan_func in complete_modules:
                 print_status(f"Ejecutando módulo {module_name}...", "info")
                 scan_func(domains, delay)
                 print_status(f"Módulo {module_name} completado", "success")
             
-            print_status("¡Escaneo completo finalizado!", "success")
+            print_status("¡Escaneo COMPLETO finalizado!", "success")
             
         elif option.upper() == "G":
             print_status("Mostrando agrupación por dominio padre...", "info")
@@ -298,14 +337,18 @@ def run_batch_mode(domains: List[str], delay: float, modules: List[str], use_sho
         'tls': ('TLS', scan_tls),
         'headers': ('Headers de seguridad', scan_security_headers),
         'ports': ('Puertos peligrosos', scan_ports),
+        'whois': ('WHOIS', scan_whois),
+        'subdomains': ('Subdominios', scan_subdomains),
+        'tech': ('Tecnologías web', scan_technologies),
+        'geolocation': ('Geolocalización IP', scan_geolocation),
         'favicon': ('Favicon', scan_favicon),
         'shodan': ('Favicon + Shodan', lambda d, delay: scan_shodan(d, delay, use_api=True)),
         'all': ('Todos los módulos', None)
     }
     
     if 'all' in modules:
-        # Módulos básicos siempre incluidos
-        modules = ['dns', 'asn', 'http', 'tls', 'headers', 'ports', 'favicon']
+        # Módulos básicos y pasivos siempre incluidos
+        modules = ['dns', 'asn', 'http', 'tls', 'headers', 'ports', 'whois', 'subdomains', 'tech', 'geolocation', 'favicon']
         
         # Verificar si incluir Shodan según configuración
         if use_shodan_api:
@@ -388,7 +431,7 @@ Formato del archivo de targets:
     parser.add_argument(
         '--modules', '-m',
         nargs='+',
-        choices=['dns', 'asn', 'http', 'tls', 'headers', 'ports', 'favicon', 'shodan', 'all'],
+        choices=['dns', 'asn', 'http', 'tls', 'headers', 'ports', 'whois', 'subdomains', 'tech', 'geolocation', 'favicon', 'shodan', 'all'],
         default=['all'],
         help='Módulos a ejecutar en modo batch (default: all)'
     )

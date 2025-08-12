@@ -11,6 +11,10 @@ Una herramienta modular y robusta para reconocimiento de superficie de ataque qu
 - **TLS**: Análisis de certificados SSL/TLS
 - **Headers de Seguridad**: HSTS, CSP, X-Frame-Options, etc.
 - **Puertos Peligrosos**: Detección de servicios expuestos (SSH, FTP, DB, etc.)
+- **WHOIS**: Información de registro de dominios
+- **Subdominios**: Descubrimiento vía logs de certificados (crt.sh)
+- **Tecnologías Web**: Detección de stack tecnológico
+- **Geolocalización IP**: Ubicación geográfica y información de red
 - **Favicon**: Hash mmh3 para búsquedas en Shodan
 - **Shodan**: Búsquedas automáticas en Shodan (requiere API key)
 
@@ -29,6 +33,15 @@ Una herramienta modular y robusta para reconocimiento de superficie de ataque qu
 - ✅ **Detección de puertos peligrosos** con recomendaciones de seguridad
 
 ## 📦 Instalación
+
+### 📋 Requisitos del Sistema
+- **Python 3.7+** (requerido)
+- **Comando whois** (opcional, para módulo WHOIS)
+  - Windows: [Microsoft Sysinternals WHOIS](https://docs.microsoft.com/en-us/sysinternals/downloads/whois) o `choco install whois`
+  - Linux: `sudo apt-get install whois`
+  - macOS: `brew install whois`
+
+> ⚠️ **Nota**: Si no tienes `whois` instalado, la herramienta funcionará normalmente pero omitirá el análisis WHOIS con un mensaje informativo.
 
 ### Opción 1: Instalación automática (recomendada)
 ```bash
@@ -256,8 +269,14 @@ La herramienta agrupa automáticamente los dominios por su dominio padre para me
 | `tls` | Certificados SSL/TLS | Ninguna extra |
 | `headers` | Headers de seguridad | `requests` |
 | `ports` | Puertos peligrosos | Ninguna extra |
+| `whois` | Información de registro | **comando `whois` del sistema** ⚠️ |
+| `subdomains` | Subdominios via crt.sh | `requests` |
+| `tech` | Stack tecnológico | `requests` |
+| `geolocation` | Geolocalización IP | `requests` |
 | `favicon` | Hash mmh3 para Shodan | `mmh3`, `requests` |
 | `shodan` | Búsquedas automáticas en Shodan | `shodan`, API key |
+
+> ⚠️ **WHOIS requiere instalación adicional**: Ver [SYSTEM_REQUIREMENTS.md](SYSTEM_REQUIREMENTS.md) para instrucciones detalladas.
 
 ## 🛠️ Estructura del Proyecto
 

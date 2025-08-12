@@ -6,15 +6,7 @@
 #github.com
 #stackoverflow.com
 unab.cl
-alumniunab.cl
-feyc.cl
-orientaunab.cl
-premioimpactosocial.cl
-preunab.cl
-uandresbello.edu
-unabonline.cl
-yanchile.cl
-desafíos.cl
+
 # También acepta URLs completas
 #https://example.com
 
