@@ -45,7 +45,33 @@ from core.subdomain_scanner import scan_subdomains
 from core.tech_scanner import scan_technologies
 from core.geolocation_scanner import scan_geolocation
 from core.abuseipdb_scanner import scan_ip_reputation
+from core.virustotal_scanner import check_virustotal_domain, format_virustotal_results, apply_virustotal_delay
 from core.shodan_scanner import scan_favicon as scan_shodan, setup_shodan_api_key, get_shodan_api_key
+
+def scan_virustotal_module(domain: str) -> List[str]:
+    """
+    Función wrapper para integrar VirusTotal en el sistema de módulos.
+    """
+    lines = []
+    try:
+        print_status(f"Analizando {domain} con VirusTotal...", "info")
+        
+        # Aplicar delay específico de VirusTotal si usa API
+        apply_virustotal_delay()
+        
+        # Analizar dominio
+        vt_results = check_virustotal_domain(domain)
+        
+        # Formatear resultados
+        formatted_lines = format_virustotal_results(vt_results)
+        lines.extend(formatted_lines)
+        
+        return lines
+        
+    except Exception as e:
+        error_msg = f"Error en análisis VirusTotal: {str(e)}"
+        print_status(error_msg, "error")
+        return [f"❌ {error_msg}"]
 
 def setup_dependencies(auto_install: bool = False) -> bool:
     """Configura las dependencias necesarias"""
@@ -99,12 +125,13 @@ def show_menu() -> str:
 {colorize_text('[9]', 'green')} Tecnologías web (frameworks, CMS, librerías)
 {colorize_text('[10]', 'green')} Geolocalización IP (país, ciudad, ISP)
 {colorize_text('[11]', 'green')} Reputación IP (AbuseIPDB + fuentes públicas)
-{colorize_text('[12]', 'cyan')} Ejecutar TODO Básico + Pasivo (1→11)
+{colorize_text('[12]', 'green')} Análisis VirusTotal (dominio/IP + delay automático)
+{colorize_text('[13]', 'cyan')} Ejecutar TODO Básico + Pasivo (1→12)
 
 {colorize_text('📋 MÓDULOS ESPECIALES:', 'magenta')}
 
-{colorize_text('[13]', 'cyan')} Favicon hash (mmh3) + query de Shodan
-{colorize_text('[14]', 'cyan')} Favicon + búsqueda automática en Shodan {'✅ (API configurada)' if has_shodan_api else '❌ (requiere API)'}
+{colorize_text('[14]', 'cyan')} Favicon hash (mmh3) + query de Shodan
+{colorize_text('[15]', 'cyan')} Favicon + búsqueda automática en Shodan {'✅ (API configurada)' if has_shodan_api else '❌ (requiere API)'}
 {colorize_text('[A]', 'green')} Ejecutar TODO COMPLETO {'(incluye Shodan API)' if has_shodan_api else '(sin Shodan API)'}
 
 {colorize_text('📋 ANÁLISIS:', 'white')}
@@ -220,11 +247,19 @@ def run_interactive_mode(domains: List[str], delay: float):
             print_status("Análisis de reputación IP completado", "success")
             
         elif option == "12":
-            print_status("Ejecutando módulos básicos + reconocimiento pasivo (1→11)...", "info")
+            print_status("Iniciando análisis VirusTotal...", "info")
+            for domain in domains:
+                lines = scan_virustotal_module(domain)
+                append_to_unified_output(domain, "VIRUSTOTAL", lines)
+            print_status("Análisis VirusTotal completado", "success")
             
+        elif option == "13":
+            print_status("Ejecutando módulos básicos + reconocimiento pasivo (1→12)...", "info")
+            
+            # Lista de módulos básicos + pasivos (actualizada para incluir VirusTotal)
             all_basic_modules = [
                 ("DNS", scan_dns),
-                ("ASN", scan_asn), 
+                ("ASN", scan_asn),
                 ("HTTP", scan_http),
                 ("TLS", scan_tls),
                 ("Headers", scan_security_headers),
@@ -233,24 +268,31 @@ def run_interactive_mode(domains: List[str], delay: float):
                 ("Subdominios", scan_subdomains),
                 ("Tecnologías", scan_technologies),
                 ("Geolocalización", scan_geolocation),
-                ("Reputación IP", scan_ip_reputation)
+                ("Reputación IP", scan_ip_reputation),
+                ("VirusTotal", lambda d, delay: None)  # Manejo especial para VirusTotal
             ]
             
             for module_name, scan_func in all_basic_modules:
                 print_status(f"Ejecutando módulo {module_name}...", "info")
-                scan_func(domains, delay)
+                if module_name == "VirusTotal":
+                    # Manejo especial para VirusTotal
+                    for domain in domains:
+                        lines = scan_virustotal_module(domain)
+                        append_to_unified_output(domain, "VIRUSTOTAL", lines)
+                else:
+                    scan_func(domains, delay)
                 print_status(f"Módulo {module_name} completado", "success")
             
             print_status("¡Escaneo completo de módulos básicos + pasivos finalizado!", "success")
             
-        elif option == "13":
+        elif option == "14":
             if not dep_manager.is_available('mmh3'):
                 print_status("Para favicon hash instala: pip install mmh3", "warning")
             print_status("Iniciando escaneo de favicon...", "info")
             scan_favicon(domains, delay)
             print_status("Escaneo de favicon completado", "success")
             
-        elif option == "14":
+        elif option == "15":
             if not dep_manager.is_available('mmh3'):
                 print_status("Para favicon hash instala: pip install mmh3", "warning")
             
@@ -351,14 +393,15 @@ def run_batch_mode(domains: List[str], delay: float, modules: List[str], use_sho
         'tech': ('Tecnologías web', scan_technologies),
         'geolocation': ('Geolocalización IP', scan_geolocation),
         'abuseipdb': ('Reputación IP (AbuseIPDB)', scan_ip_reputation),
+        'virustotal': ('Análisis VirusTotal', lambda d, delay: scan_virustotal_module(d)),
         'favicon': ('Favicon', scan_favicon),
         'shodan': ('Favicon + Shodan', lambda d, delay: scan_shodan(d, delay, use_api=True)),
         'all': ('Todos los módulos', None)
     }
     
     if 'all' in modules:
-        # Módulos básicos y pasivos siempre incluidos
-        modules = ['dns', 'asn', 'http', 'tls', 'headers', 'ports', 'whois', 'subdomains', 'tech', 'geolocation', 'abuseipdb', 'favicon']
+        # Módulos básicos y pasivos siempre incluidos (actualizado para incluir VirusTotal)
+        modules = ['dns', 'asn', 'http', 'tls', 'headers', 'ports', 'whois', 'subdomains', 'tech', 'geolocation', 'abuseipdb', 'virustotal', 'favicon']
         
         # Verificar si incluir Shodan según configuración
         if use_shodan_api:
@@ -381,6 +424,15 @@ def run_batch_mode(domains: List[str], delay: float, modules: List[str], use_sho
             if not api_key:
                 print_status("❌ Módulo Shodan omitido: API key no configurada", "warning")
                 continue
+        
+        # Manejo especial para VirusTotal
+        if module == 'virustotal':
+            print_status("Ejecutando módulo VirusTotal...", "info")
+            for domain in domains:
+                lines = scan_virustotal_module(domain)
+                append_to_unified_output(domain, "VIRUSTOTAL", lines)
+            print_status("Módulo VirusTotal completado", "success")
+            continue
             
         module_name, scan_func = module_map[module]
         print_status(f"Ejecutando módulo {module_name}...", "info")
@@ -441,7 +493,7 @@ Formato del archivo de targets:
     parser.add_argument(
         '--modules', '-m',
         nargs='+',
-        choices=['dns', 'asn', 'http', 'tls', 'headers', 'ports', 'whois', 'subdomains', 'tech', 'geolocation', 'abuseipdb', 'favicon', 'shodan', 'all'],
+        choices=['dns', 'asn', 'http', 'tls', 'headers', 'ports', 'whois', 'subdomains', 'tech', 'geolocation', 'abuseipdb', 'virustotal', 'favicon', 'shodan', 'all'],
         default=['all'],
         help='Módulos a ejecutar en modo batch (default: all)'
     )

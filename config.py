@@ -87,6 +87,21 @@ class APIConfig:
         """Verifica si Shodan API está configurada"""
         return bool(self.get_shodan_api_key())
     
+    def get_virustotal_api_key(self) -> Optional[str]:
+        """Obtiene API key de VirusTotal"""
+        return self.config.get('VIRUSTOTAL_API_KEY')
+    
+    def has_virustotal_api(self) -> bool:
+        """Verifica si hay API key de VirusTotal configurada"""
+        return bool(self.get_virustotal_api_key())
+    
+    def get_virustotal_delay(self) -> float:
+        """
+        Retorna el delay recomendado para VirusTotal según el plan.
+        Plan gratuito: 15 segundos (4 queries/min)
+        """
+        return 15.0  # Delay conservador para plan gratuito
+    
     def has_abuseipdb_api(self) -> bool:
         """Verifica si AbuseIPDB API está configurada"""
         return bool(self.get_abuseipdb_api_key())

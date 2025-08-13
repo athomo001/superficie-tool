@@ -20,6 +20,7 @@ Una herramienta modular y robusta para reconocimiento de superficie de ataque qu
 - **Tecnologías Web**: Detección de stack tecnológico
 - **Geolocalización IP**: Ubicación geográfica y información de red
 - **Reputación IP**: Análisis con AbuseIPDB y fuentes públicas
+- **VirusTotal**: Análisis de reputación de dominios/IPs con delay automático
 - **Favicon**: Hash mmh3 para búsquedas en Shodan
 - **Shodan**: Búsquedas automáticas en Shodan (requiere API key)
 
@@ -58,11 +59,13 @@ cp .env.example .env
 # Edita .env y agrega tus API keys:
 # SHODAN_API_KEY=tu_shodan_api_key_aqui
 # ABUSEIPDB_API_KEY=tu_abuseipdb_api_key_aqui
+# VIRUSTOTAL_API_KEY=tu_virustotal_api_key_aqui
 ```
 
 **APIs soportadas:**
 - **Shodan**: Búsquedas automatizadas de dispositivos (Plan gratuito: 100 queries/mes)
 - **AbuseIPDB**: Análisis de reputación de IPs (Plan gratuito: 1000 queries/día)
+- **VirusTotal**: Análisis de reputación de dominios/IPs (Plan gratuito: 4 queries/min, 500/día)
 
 > 💡 **Sin APIs**: La herramienta funciona completamente sin API keys usando fuentes públicas
 
@@ -99,17 +102,18 @@ El modo interactivo presenta un menú organizado con:
 - **[5]** Headers de seguridad (HSTS, CSP, XFO, etc.)
 - **[6]** Puertos peligrosos (SSH, FTP, DB, etc.)
 
-#### Reconocimiento Pasivo (7-11):
+#### Reconocimiento Pasivo (7-12):
 - **[7]** WHOIS detallado (registrar, fechas, contactos)
 - **[8]** Subdominios via crt.sh y CertSpotter
 - **[9]** Tecnologías web (frameworks, CMS, librerías)
 - **[10]** Geolocalización IP (país, ciudad, ISP)
 - **[11]** Reputación IP (AbuseIPDB + fuentes públicas)
-- **[12]** Ejecutar TODO Básico + Pasivo (1→11)
+- **[12]** Análisis VirusTotal (dominio/IP + delay automático)
+- **[13]** Ejecutar TODO Básico + Pasivo (1→12)
 
-#### Opciones Especiales (13-14):
-- **[13]** Favicon hash (mmh3) + query de Shodan
-- **[14]** Favicon + búsqueda automática en Shodan (requiere API)
+#### Opciones Especiales (14-15):
+- **[14]** Favicon hash (mmh3) + query de Shodan
+- **[15]** Favicon + búsqueda automática en Shodan (requiere API)
 - **[A]** Ejecutar TODO COMPLETO (incluye Shodan si hay API)
 
 #### Análisis:
@@ -269,6 +273,43 @@ El módulo de puertos escanea automáticamente servicios comúnmente expuestos q
    🔄 Puertos alternativos: 2222, 2022, 22022
 ```
 
+## 🦠 Análisis VirusTotal
+
+### Características del Módulo
+El módulo VirusTotal proporciona análisis de reputación de dominios e IPs con:
+
+#### Funcionalidades:
+- ✅ **API oficial**: Soporte completo para VirusTotal API v2
+- ✅ **Análisis público**: Fallback a análisis basado en patrones sin API
+- ✅ **Delay automático**: Respeta los límites de rate (15 segundos para plan gratuito)
+- ✅ **Detección inteligente**: Identifica patrones sospechosos en dominios
+- ✅ **IPs privadas**: Manejo correcto de rangos privados/reservados
+
+#### Límites de API Gratuita:
+- **Rate limit**: 4 consultas por minuto
+- **Quota diaria**: 500 consultas por día  
+- **Quota mensual**: 15.5K consultas por mes
+- **Delay requerido**: 15 segundos entre consultas
+
+#### Análisis sin API:
+Cuando no hay API configurada, el módulo realiza:
+- 🔍 **Resolución DNS**: Verifica si el dominio resuelve
+- 🔍 **Patrones sospechosos**: Detecta imitaciones de marcas conocidas
+- 🔍 **Análisis estructural**: Longitud del dominio, caracteres especiales
+- 🔍 **Rangos de IP**: Identifica servicios legítimos conocidos
+
+### Ejemplo de Salida:
+```
+🦠 VirusTotal Analysis: example.com
+📊 Fuente: virustotal_api
+✅ Reputación: CLEAN
+🔍 Detecciones: 0/87 engines
+📅 Último análisis: 2024-08-13 12:30:45
+📝 Detalles:
+   • scan_date: 2024-08-13 12:30:45
+   • permalink: https://virustotal.com/url/analysis/...
+```
+
 ## 📊 Agrupación por Dominio Padre
 
 ### Organización Inteligente
@@ -313,6 +354,7 @@ La herramienta agrupa automáticamente los dominios por su dominio padre para me
 | `tech` | Stack tecnológico | `requests` |
 | `geolocation` | Geolocalización IP | `requests` |
 | `abuseipdb` | Reputación IP | `requests`, **API key opcional** 🔑 |
+| `virustotal` | Análisis de reputación (dominio/IP) | `requests`, **API key opcional** 🔑 |
 | `favicon` | Hash mmh3 para Shodan | `mmh3`, `requests` |
 | `shodan` | Búsquedas automáticas en Shodan | `shodan`, **API key requerida** 🔑 |
 
@@ -410,8 +452,16 @@ python superficie.py targets.txt \
 ```bash
 python superficie.py targets.txt \
   --batch \
-  --modules ports abuseipdb \
-  --delay 0.5
+  --modules ports abuseipdb virustotal \
+  --delay 5.0
+```
+
+### Solo VirusTotal con delay apropiado
+```bash
+python superficie.py targets.txt \
+  --batch \
+  --modules virustotal \
+  --delay 15.0
 ```
 
 ## � Consideraciones de Seguridad
