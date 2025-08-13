@@ -5,7 +5,6 @@
 #google.com
 #github.com
 #stackoverflow.com
-unab.cl
 
 # También acepta URLs completas
 #https://example.com
