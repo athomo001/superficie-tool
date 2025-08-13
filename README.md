@@ -1,5 +1,9 @@
 # Superficie Tool v2.0
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Python 3.7+](https://img.shields.io/badge/python-3.7+-blue.svg)](https://www.python.org/downloads/)
+[![GitHub release](https://img.shields.io/github/release/cdc-netics/superficie-tool.svg)](https://github.com/cdc-netics/superficie-tool/releases)
+
 Una herramienta modular y robusta para reconocimiento de superficie de ataque que recopila información de dominios y URLs.
 
 ## 🚀 Características
@@ -15,6 +19,7 @@ Una herramienta modular y robusta para reconocimiento de superficie de ataque qu
 - **Subdominios**: Descubrimiento vía logs de certificados (crt.sh)
 - **Tecnologías Web**: Detección de stack tecnológico
 - **Geolocalización IP**: Ubicación geográfica y información de red
+- **Reputación IP**: Análisis con AbuseIPDB y fuentes públicas
 - **Favicon**: Hash mmh3 para búsquedas en Shodan
 - **Shodan**: Búsquedas automáticas en Shodan (requiere API key)
 
@@ -42,6 +47,24 @@ Una herramienta modular y robusta para reconocimiento de superficie de ataque qu
   - macOS: `brew install whois`
 
 > ⚠️ **Nota**: Si no tienes `whois` instalado, la herramienta funcionará normalmente pero omitirá el análisis WHOIS con un mensaje informativo.
+
+### 🔑 Configuración de APIs (Opcional)
+Para funcionalidades avanzadas, puedes configurar APIs opcionales:
+
+```bash
+# Copia el archivo de ejemplo
+cp .env.example .env
+
+# Edita .env y agrega tus API keys:
+# SHODAN_API_KEY=tu_shodan_api_key_aqui
+# ABUSEIPDB_API_KEY=tu_abuseipdb_api_key_aqui
+```
+
+**APIs soportadas:**
+- **Shodan**: Búsquedas automatizadas de dispositivos (Plan gratuito: 100 queries/mes)
+- **AbuseIPDB**: Análisis de reputación de IPs (Plan gratuito: 1000 queries/día)
+
+> 💡 **Sin APIs**: La herramienta funciona completamente sin API keys usando fuentes públicas
 
 ### Opción 1: Instalación automática (recomendada)
 ```bash
@@ -75,12 +98,19 @@ El modo interactivo presenta un menú organizado con:
 - **[4]** TLS: resumen de certificado (emisor/validez)
 - **[5]** Headers de seguridad (HSTS, CSP, XFO, etc.)
 - **[6]** Puertos peligrosos (SSH, FTP, DB, etc.)
-- **[7]** Ejecutar TODO (módulos básicos 1→6)
 
-#### Opciones Especiales (8-A):
-- **[8]** Favicon hash (mmh3) + query de Shodan
-- **[9]** Favicon + búsqueda automática en Shodan (requiere API)
-- **[A]** Ejecutar TODO + Especiales (omite Shodan si no hay API)
+#### Reconocimiento Pasivo (7-11):
+- **[7]** WHOIS detallado (registrar, fechas, contactos)
+- **[8]** Subdominios via crt.sh y CertSpotter
+- **[9]** Tecnologías web (frameworks, CMS, librerías)
+- **[10]** Geolocalización IP (país, ciudad, ISP)
+- **[11]** Reputación IP (AbuseIPDB + fuentes públicas)
+- **[12]** Ejecutar TODO Básico + Pasivo (1→11)
+
+#### Opciones Especiales (13-14):
+- **[13]** Favicon hash (mmh3) + query de Shodan
+- **[14]** Favicon + búsqueda automática en Shodan (requiere API)
+- **[A]** Ejecutar TODO COMPLETO (incluye Shodan si hay API)
 
 #### Análisis:
 - **[G]** Mostrar agrupación por dominio padre
@@ -273,10 +303,12 @@ La herramienta agrupa automáticamente los dominios por su dominio padre para me
 | `subdomains` | Subdominios via crt.sh | `requests` |
 | `tech` | Stack tecnológico | `requests` |
 | `geolocation` | Geolocalización IP | `requests` |
+| `abuseipdb` | Reputación IP | `requests`, **API key opcional** 🔑 |
 | `favicon` | Hash mmh3 para Shodan | `mmh3`, `requests` |
-| `shodan` | Búsquedas automáticas en Shodan | `shodan`, API key |
+| `shodan` | Búsquedas automáticas en Shodan | `shodan`, **API key requerida** 🔑 |
 
-> ⚠️ **WHOIS requiere instalación adicional**: Ver [SYSTEM_REQUIREMENTS.md](SYSTEM_REQUIREMENTS.md) para instrucciones detalladas.
+> ⚠️ **WHOIS requiere instalación adicional**: Ver [SYSTEM_REQUIREMENTS.md](SYSTEM_REQUIREMENTS.md) para instrucciones detalladas.  
+> 🔑 **APIs opcionales**: Los módulos funcionan sin API keys usando fuentes públicas.
 
 ## 🛠️ Estructura del Proyecto
 
@@ -319,13 +351,18 @@ python superficie.py targets.txt \
   --delay 1.5
 ```
 
-### Configurar Shodan (opcional)
+### Configurar APIs (opcional)
 ```bash
-# Opción 1: Configurar automáticamente
-python superficie.py --setup-shodan
+# Opción 1: Usar archivo .env (recomendado)
+cp .env.example .env
+# Editar .env y agregar tus API keys
 
-# Opción 2: Crear archivo manualmente
-echo "tu_api_key_aqui" > shodan_api.txt
+# Opción 2: Variables de entorno
+export SHODAN_API_KEY="tu_api_key"
+export ABUSEIPDB_API_KEY="tu_api_key"
+
+# Opción 3: Configurar Shodan interactivamente
+python superficie.py --setup-shodan
 ```
 
 ### Solo información DNS y TLS
@@ -350,6 +387,22 @@ python superficie.py targets.txt \
   --batch \
   --modules dns asn http tls headers ports \
   --delay 1.0
+```
+
+### Reconocimiento OSINT completo (sin APIs)
+```bash
+python superficie.py targets.txt \
+  --batch \
+  --modules whois subdomains tech geolocation abuseipdb \
+  --delay 0.8
+```
+
+### Análisis de reputación y seguridad
+```bash
+python superficie.py targets.txt \
+  --batch \
+  --modules ports abuseipdb \
+  --delay 0.5
 ```
 
 ## 🐛 Solución de Problemas
@@ -399,7 +452,19 @@ Para contribuir:
 
 ## 📄 Licencia
 
-Este proyecto está bajo licencia MIT. Ver archivo LICENSE para detalles.
+Este proyecto está bajo la **Licencia MIT**. 
+
+### ¿Qué significa esto?
+- ✅ **Uso libre** para cualquier propósito (personal, comercial, educativo)
+- ✅ **Modificación permitida** - Puedes adaptar el código a tus necesidades
+- ✅ **Distribución libre** - Comparte y redistribuye como quieras
+- ✅ **Uso privado** - No necesitas hacer público tu uso
+- ✅ **Sin restricciones de patentes** - Libertad completa de uso
+
+### Única condición:
+- 📋 **Incluir aviso de copyright** - Mantén la atribución original
+
+Ver el archivo [LICENSE](LICENSE) para el texto completo de la licencia.
 
 ## 🔗 Enlaces Útiles
 

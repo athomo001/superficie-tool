@@ -44,6 +44,7 @@ from core.whois_scanner import scan_whois
 from core.subdomain_scanner import scan_subdomains
 from core.tech_scanner import scan_technologies
 from core.geolocation_scanner import scan_geolocation
+from core.abuseipdb_scanner import scan_ip_reputation
 from core.shodan_scanner import scan_favicon as scan_shodan, setup_shodan_api_key, get_shodan_api_key
 
 def setup_dependencies(auto_install: bool = False) -> bool:
@@ -97,12 +98,13 @@ def show_menu() -> str:
 {colorize_text('[8]', 'green')} Subdominios via crt.sh y CertSpotter
 {colorize_text('[9]', 'green')} Tecnologías web (frameworks, CMS, librerías)
 {colorize_text('[10]', 'green')} Geolocalización IP (país, ciudad, ISP)
-{colorize_text('[11]', 'cyan')} Ejecutar TODO Básico + Pasivo (1→10)
+{colorize_text('[11]', 'green')} Reputación IP (AbuseIPDB + fuentes públicas)
+{colorize_text('[12]', 'cyan')} Ejecutar TODO Básico + Pasivo (1→11)
 
 {colorize_text('📋 MÓDULOS ESPECIALES:', 'magenta')}
 
-{colorize_text('[12]', 'cyan')} Favicon hash (mmh3) + query de Shodan
-{colorize_text('[13]', 'cyan')} Favicon + búsqueda automática en Shodan {'✅ (API configurada)' if has_shodan_api else '❌ (requiere API)'}
+{colorize_text('[13]', 'cyan')} Favicon hash (mmh3) + query de Shodan
+{colorize_text('[14]', 'cyan')} Favicon + búsqueda automática en Shodan {'✅ (API configurada)' if has_shodan_api else '❌ (requiere API)'}
 {colorize_text('[A]', 'green')} Ejecutar TODO COMPLETO {'(incluye Shodan API)' if has_shodan_api else '(sin Shodan API)'}
 
 {colorize_text('📋 ANÁLISIS:', 'white')}
@@ -213,7 +215,12 @@ def run_interactive_mode(domains: List[str], delay: float):
             print_status("Geolocalización IP completada", "success")
             
         elif option == "11":
-            print_status("Ejecutando módulos básicos + reconocimiento pasivo (1→10)...", "info")
+            print_status("Iniciando análisis de reputación IP...", "info")
+            scan_ip_reputation(domains, delay)
+            print_status("Análisis de reputación IP completado", "success")
+            
+        elif option == "12":
+            print_status("Ejecutando módulos básicos + reconocimiento pasivo (1→11)...", "info")
             
             all_basic_modules = [
                 ("DNS", scan_dns),
@@ -225,7 +232,8 @@ def run_interactive_mode(domains: List[str], delay: float):
                 ("WHOIS", scan_whois),
                 ("Subdominios", scan_subdomains),
                 ("Tecnologías", scan_technologies),
-                ("Geolocalización", scan_geolocation)
+                ("Geolocalización", scan_geolocation),
+                ("Reputación IP", scan_ip_reputation)
             ]
             
             for module_name, scan_func in all_basic_modules:
@@ -235,14 +243,14 @@ def run_interactive_mode(domains: List[str], delay: float):
             
             print_status("¡Escaneo completo de módulos básicos + pasivos finalizado!", "success")
             
-        elif option == "12":
+        elif option == "13":
             if not dep_manager.is_available('mmh3'):
                 print_status("Para favicon hash instala: pip install mmh3", "warning")
             print_status("Iniciando escaneo de favicon...", "info")
             scan_favicon(domains, delay)
             print_status("Escaneo de favicon completado", "success")
             
-        elif option == "13":
+        elif option == "14":
             if not dep_manager.is_available('mmh3'):
                 print_status("Para favicon hash instala: pip install mmh3", "warning")
             
@@ -271,7 +279,8 @@ def run_interactive_mode(domains: List[str], delay: float):
                 ("WHOIS", scan_whois),
                 ("Subdominios", scan_subdomains),
                 ("Tecnologías", scan_technologies),
-                ("Geolocalización", scan_geolocation)
+                ("Geolocalización", scan_geolocation),
+                ("Reputación IP", scan_ip_reputation)
             ]
             
             # Módulos especiales
@@ -341,6 +350,7 @@ def run_batch_mode(domains: List[str], delay: float, modules: List[str], use_sho
         'subdomains': ('Subdominios', scan_subdomains),
         'tech': ('Tecnologías web', scan_technologies),
         'geolocation': ('Geolocalización IP', scan_geolocation),
+        'abuseipdb': ('Reputación IP (AbuseIPDB)', scan_ip_reputation),
         'favicon': ('Favicon', scan_favicon),
         'shodan': ('Favicon + Shodan', lambda d, delay: scan_shodan(d, delay, use_api=True)),
         'all': ('Todos los módulos', None)
@@ -348,7 +358,7 @@ def run_batch_mode(domains: List[str], delay: float, modules: List[str], use_sho
     
     if 'all' in modules:
         # Módulos básicos y pasivos siempre incluidos
-        modules = ['dns', 'asn', 'http', 'tls', 'headers', 'ports', 'whois', 'subdomains', 'tech', 'geolocation', 'favicon']
+        modules = ['dns', 'asn', 'http', 'tls', 'headers', 'ports', 'whois', 'subdomains', 'tech', 'geolocation', 'abuseipdb', 'favicon']
         
         # Verificar si incluir Shodan según configuración
         if use_shodan_api:
@@ -431,7 +441,7 @@ Formato del archivo de targets:
     parser.add_argument(
         '--modules', '-m',
         nargs='+',
-        choices=['dns', 'asn', 'http', 'tls', 'headers', 'ports', 'whois', 'subdomains', 'tech', 'geolocation', 'favicon', 'shodan', 'all'],
+        choices=['dns', 'asn', 'http', 'tls', 'headers', 'ports', 'whois', 'subdomains', 'tech', 'geolocation', 'abuseipdb', 'favicon', 'shodan', 'all'],
         default=['all'],
         help='Módulos a ejecutar en modo batch (default: all)'
     )
