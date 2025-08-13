@@ -159,13 +159,22 @@ python superficie.py --version
 
 Crea un archivo `targets.txt` con un dominio por línea:
 
+```bash
+# Copia el archivo de ejemplo
+cp targets.txt.example targets.txt
+
+# Edita targets.txt con tus dominios objetivo
+```
+
+**Ejemplo de contenido:**
 ```
 # Comentarios empiezan con #
-google.com
-github.com
-https://example.com
-stackoverflow.com
+example.com
+httpbin.org
+https://www.example.org
 ```
+
+> ⚠️ **IMPORTANTE**: El archivo `targets.txt` está excluido del repositorio por seguridad. NO subas dominios privados o confidenciales al control de versiones.
 
 ## 📊 Resultados
 
@@ -405,7 +414,31 @@ python superficie.py targets.txt \
   --delay 0.5
 ```
 
-## 🐛 Solución de Problemas
+## � Consideraciones de Seguridad
+
+### 🚨 Archivos Sensibles
+Los siguientes archivos NO se suben al repositorio por seguridad:
+
+- **`targets.txt`** - Lista de dominios objetivo (puede revelar investigación privada)
+- **`.env`** - API keys y configuración sensible
+- **`salida/`** - Resultados de escaneos con información recopilada
+
+### 📋 Mejores Prácticas
+- ✅ Usar `targets.txt.example` como plantilla
+- ✅ Crear tu propio `targets.txt` localmente
+- ✅ NO hacer commit de dominios privados/confidenciales
+- ✅ Verificar que `.gitignore` excluye archivos sensibles
+
+### 🔍 Verificación antes de commit:
+```bash
+# Verificar qué archivos se van a subir
+git status
+
+# Ver contenido que se va a hacer commit
+git diff --cached
+```
+
+## �🐛 Solución de Problemas
 
 ### Error: "Import could not be resolved"
 Esto es normal en VS Code antes de instalar las dependencias. Ejecuta:

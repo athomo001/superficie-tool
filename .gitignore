@@ -2,6 +2,11 @@
 shodan_api.txt
 .env
 
+# Archivos con información sensible
+targets.txt
+target*.txt
+domains.txt
+
 # Resultados de escaneos
 salida/
 

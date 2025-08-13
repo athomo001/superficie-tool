@@ -1,21 +1,21 @@
 # Archivo de ejemplo con dominios objetivo
 # Líneas que empiecen con # son comentarios y serán ignoradas
 
-# Dominios de ejemplo
-#google.com
+# Dominios de ejemplo para pruebas públicas
+#example.com
+#httpbin.org
 #github.com
-#stackoverflow.com
-unab.cl
 
 # También acepta URLs completas
-#https://example.com
+#https://www.example.org
 
 # Puedes agregar más dominios aquí, uno por línea
 # Recuerda descomentar removiendo el # al inicio de la línea
-#https://httpbin.org
 
 # Dominios con IDN (internacionalización) 
-# xn--fsq.xn--0zwm56d
+#xn--fsq.xn--0zwm56d
 
-# Puedes agregar tantos como necesites
-# Un dominio por línea
+# ⚠️  IMPORTANTE: 
+# Este archivo es solo un EJEMPLO
+# Crea tu propio targets.txt con tus dominios objetivo
+# NO subas dominios privados/confidenciales al repositorio
