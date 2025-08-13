@@ -1,5 +1,6 @@
 # Archivos de configuración con API keys
 shodan_api.txt
+.env
 
 # Resultados de escaneos
 salida/
@@ -8,16 +9,50 @@ salida/
 __pycache__/
 *.pyc
 *.pyo
+*.pyd
+*.so
 
 # Virtual environments
 venv/
 env/
-.env
+.venv/
+
+# Tests temporales y archivos de desarrollo
+test_*.py
+temp_*.py
+debug_*.py
+*_test.py
+*_temp.py
 
 # IDEs
-.vscode/settings.json
+.vscode/launch.json
+.vscode/extensions.json
 .idea/
+*.swp
+*.swo
 
 # OS
 .DS_Store
 Thumbs.db
+*.log
+
+# Jupyter Notebooks checkpoints
+.ipynb_checkpoints/
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
