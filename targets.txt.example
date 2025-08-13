@@ -5,6 +5,7 @@
 #example.com
 #httpbin.org
 #github.com
+#stackoverflow.com
 
 # También acepta URLs completas
 #https://www.example.org
