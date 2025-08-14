@@ -154,7 +154,16 @@ def search_shodan_api(query: str, api_key: str, limit: int = 10) -> Optional[Dic
         return {"error": str(e)}
 
 def get_shodan_api_key() -> Optional[str]:
-    """Obtiene la API key de Shodan desde archivo shodan_api.txt"""
+    """Obtiene la API key de Shodan desde .env o archivo shodan_api.txt"""
+    # Primero intentar con la configuración centralizada
+    try:
+        from config import api_config
+        if api_config.has_shodan_api():
+            return api_config.shodan_api_key
+    except Exception:
+        pass
+    
+    # Fallback al archivo shodan_api.txt para compatibilidad
     key_file = 'shodan_api.txt'
     if os.path.isfile(key_file):
         try:

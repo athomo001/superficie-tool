@@ -2,10 +2,14 @@
 # -*- coding: utf-8 -*-
 
 import time
+import warnings
 from typing import List, Optional
 from config import Config
 from utils.dependencies import dep_manager
 from utils.common import append_to_unified_output, print_progress, to_domain_and_url
+
+# Suprimir warnings SSL para reconocimiento de favicons
+warnings.filterwarnings('ignore', message='Unverified HTTPS request')
 
 def get_favicon_hash(url_base: str) -> Optional[int]:
     """Obtiene hash mmh3 del favicon"""

@@ -37,17 +37,18 @@ Una herramienta modular y robusta para reconocimiento de superficie de ataque qu
 - ✅ **Validación de dominios**
 - ✅ **Agrupación por dominio padre** para mejor organización de informes
 - ✅ **Detección de puertos peligrosos** con recomendaciones de seguridad
+- ✅ **Módulo ASN completamente funcional** con información detallada de Team Cymru
 
 ## 📦 Instalación
 
 ### 📋 Requisitos del Sistema
 - **Python 3.7+** (requerido)
 - **Comando whois** (opcional, para módulo WHOIS)
-  - Windows: [Microsoft Sysinternals WHOIS](https://docs.microsoft.com/en-us/sysinternals/downloads/whois) o `choco install whois`
+  - Windows: [Microsoft Sysinternals WHOIS](https://docs.microsoft.com/en-us/sysinternals/downloads/whois), `winget install Microsoft.Sysinternals.Whois`, o `choco install whois`
   - Linux: `sudo apt-get install whois`
   - macOS: `brew install whois`
 
-> ⚠️ **Nota**: Si no tienes `whois` instalado, la herramienta funcionará normalmente pero omitirá el análisis WHOIS con un mensaje informativo.
+> ✅ **Nota**: Si tienes `whois` instalado, la herramienta lo detectará automáticamente en ubicaciones comunes de Windows, incluyendo WinGet. Si no está instalado, funcionará normalmente pero omitirá el análisis WHOIS con un mensaje informativo.
 
 ### 🔑 Configuración de APIs (Opcional)
 Para funcionalidades avanzadas, puedes configurar APIs opcionales:
@@ -67,7 +68,8 @@ cp .env.example .env
 - **AbuseIPDB**: Análisis de reputación de IPs (Plan gratuito: 1000 queries/día)
 - **VirusTotal**: Análisis de reputación de dominios/IPs (Plan gratuito: 4 queries/min, 500/día)
 
-> 💡 **Sin APIs**: La herramienta funciona completamente sin API keys usando fuentes públicas
+> 💡 **Sin APIs**: La herramienta funciona completamente sin API keys usando fuentes públicas  
+> ✅ **API Detection**: La herramienta detecta automáticamente APIs configuradas en `.env` o archivos legacy (`shodan_api.txt`)
 
 ### Opción 1: Instalación automática (recomendada)
 ```bash
@@ -190,6 +192,8 @@ Los resultados se guardan en un **archivo único** con timestamp en el directori
 salida/
 └── superficie_scan_20240810_143022.txt    # Archivo unificado con timestamp
 ```
+
+> ✅ **Corrección v2.0.1**: El archivo de salida ahora se genera una sola vez por ejecución, garantizando que todos los módulos se guarden en el mismo archivo unificado.
 
 #### Formato del archivo de salida:
 ```
@@ -440,12 +444,20 @@ python superficie.py targets.txt \
   --delay 1.0
 ```
 
-### Reconocimiento OSINT completo (sin APIs)
+### Reconocimiento OSINT completo (incluye WHOIS)
 ```bash
 python superficie.py targets.txt \
   --batch \
-  --modules whois subdomains tech geolocation abuseipdb \
-  --delay 0.8
+  --modules dns whois subdomains tech geolocation abuseipdb \
+  --delay 1.0
+```
+
+### Análisis básico con información de registro
+```bash
+python superficie.py targets.txt \
+  --batch \
+  --modules dns whois http tls \
+  --delay 1.5
 ```
 
 ### Análisis de reputación y seguridad
@@ -462,6 +474,30 @@ python superficie.py targets.txt \
   --batch \
   --modules virustotal \
   --delay 15.0
+```
+
+### Análisis completo con reputación y seguridad
+```bash
+python superficie.py targets.txt \
+  --batch \
+  --modules dns http tls virustotal \
+  --delay 2.0
+```
+
+### Análisis completo incluyendo WHOIS y VirusTotal
+```bash
+python superficie.py targets.txt \
+  --batch \
+  --modules dns whois http tls headers ports virustotal \
+  --delay 3.0
+```
+
+### Escaneo completo con todos los módulos
+```bash
+python superficie.py targets.txt \
+  --batch \
+  --modules all \
+  --delay 2.0
 ```
 
 ## � Consideraciones de Seguridad
@@ -510,6 +546,9 @@ ls targets.txt
 
 ### Problemas con certificados SSL
 Algunos sitios pueden tener problemas de SSL. Esto es normal y se reportará en los resultados.
+
+### Warnings SSL en reconocimiento
+Los warnings de `InsecureRequestWarning` durante el análisis de favicons son normales en herramientas de reconocimiento, ya que deben poder analizar sitios con certificados problemáticos. Estos warnings no afectan el funcionamiento de la herramienta.
 
 ## 📈 Mejoras vs Versión Original
 

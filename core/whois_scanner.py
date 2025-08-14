@@ -10,6 +10,7 @@ import socket
 import subprocess
 import re
 import shutil
+import os
 from typing import Dict, List, Optional
 import time
 
@@ -17,7 +18,62 @@ from utils.common import print_progress, append_to_unified_output
 
 def check_whois_available() -> bool:
     """Verifica si el comando whois está disponible en el sistema"""
-    return shutil.which('whois') is not None
+    # Primero intentar con shutil.which (PATH estándar)
+    if shutil.which('whois') is not None:
+        return True
+    
+    # En Windows, buscar en ubicaciones comunes de WinGet y otros
+    if os.name == 'nt':  # Windows
+        possible_paths = [
+            'whois.exe',
+            os.path.expanduser('~/AppData/Local/Microsoft/WinGet/Links/whois.exe'),
+            'C:/Program Files/whois/whois.exe',
+            'C:/Windows/System32/whois.exe',
+            'C:/tools/whois.exe'
+        ]
+        
+        for path in possible_paths:
+            try:
+                # Intentar ejecutar whois con --help para verificar que funciona
+                subprocess.run([path, '--help'], 
+                             capture_output=True, 
+                             timeout=5,
+                             check=False)
+                return True
+            except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+                continue
+    
+    return False
+
+def get_whois_command() -> str:
+    """Obtiene el comando whois apropiado para el sistema"""
+    # Primero intentar con shutil.which (PATH estándar)
+    whois_cmd = shutil.which('whois')
+    if whois_cmd is not None:
+        return whois_cmd
+    
+    # En Windows, buscar en ubicaciones comunes
+    if os.name == 'nt':  # Windows
+        possible_paths = [
+            'whois.exe',
+            os.path.expanduser('~/AppData/Local/Microsoft/WinGet/Links/whois.exe'),
+            'C:/Program Files/whois/whois.exe',
+            'C:/Windows/System32/whois.exe',
+            'C:/tools/whois.exe'
+        ]
+        
+        for path in possible_paths:
+            try:
+                # Intentar ejecutar whois con --help para verificar que funciona
+                subprocess.run([path, '--help'], 
+                             capture_output=True, 
+                             timeout=5,
+                             check=False)
+                return path
+            except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+                continue
+    
+    return 'whois'  # Fallback
 
 def whois_query(domain: str) -> Dict[str, str]:
     """Ejecuta consulta WHOIS usando comando del sistema"""
@@ -38,12 +94,16 @@ def whois_query(domain: str) -> Dict[str, str]:
     # Verificar si whois está disponible
     if not check_whois_available():
         result["error"] = "WHOIS_NOT_AVAILABLE"
+        result["message"] = "Comando 'whois' no disponible. En Windows instala: 'choco install whois' o descarga Microsoft Sysinternals WHOIS"
         return result
     
     try:
+        # Obtener el comando whois apropiado
+        whois_cmd = get_whois_command()
+        
         # Intentar con comando whois del sistema
         process = subprocess.run(
-            ['whois', domain], 
+            [whois_cmd, domain], 
             capture_output=True, 
             text=True, 
             timeout=30

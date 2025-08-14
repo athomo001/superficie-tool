@@ -1,177 +1,247 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-
 """
-Configuración centralizada para Superficie Tool
-Maneja APIs, configuraciones y variables de entorno
+Configuración de la herramienta Superficie Tool
 """
-
 import os
-import sys
 from pathlib import Path
-from typing import Optional, Dict, Any
-from datetime import datetime
+from dotenv import load_dotenv
 
-# Configuración base
-BASE_DIR = Path(__file__).parent
-DEFAULT_OUTPUT_DIR = BASE_DIR / "salida"
-DEFAULT_TARGETS_FILE = BASE_DIR / "targets.txt"
+# Cargar variables de entorno desde .env
+load_dotenv()
+
+# Variable global para el archivo de salida (se establece una vez por ejecución)
+_output_filename = None
 
 class APIConfig:
-    """Gestión centralizada de configuración de APIs"""
+    """Configuración centralizada de APIs"""
     
     def __init__(self):
-        self.config = {}
-        self._load_env_file()
-        self._load_environment()
-    
-    def _load_env_file(self):
-        """Carga configuración desde archivo .env"""
-        env_file = BASE_DIR / ".env"
-        if not env_file.exists():
-            return
+        # Configuración de VirusTotal
+        self.virustotal_api_key = os.getenv('VIRUSTOTAL_API_KEY')
         
-        try:
-            with open(env_file, 'r', encoding='utf-8') as f:
-                for line in f:
-                    line = line.strip()
-                    if line and not line.startswith('#') and '=' in line:
-                        key, value = line.split('=', 1)
-                        key = key.strip()
-                        value = value.strip().strip('"\'')
-                        if value:  # Solo agregar si tiene valor
-                            self.config[key] = value
-        except Exception as e:
-            print(f"⚠️ Error leyendo .env: {e}")
-    
-    def _load_environment(self):
-        """Carga configuración desde variables de entorno del sistema"""
-        env_vars = [
-            'SHODAN_API_KEY',
-            'ABUSEIPDB_API_KEY', 
-            'VIRUSTOTAL_API_KEY',
-            'CENSYS_API_ID',
-            'CENSYS_API_SECRET'
-        ]
+        # Configuración de AbuseIPDB
+        self.abuseipdb_api_key = os.getenv('ABUSEIPDB_API_KEY')
         
-        for var in env_vars:
-            value = os.getenv(var)
-            if value:
-                self.config[var] = value
-    
-    def get_shodan_api_key(self) -> Optional[str]:
-        """Obtiene API key de Shodan"""
-        # Prioridad: .env > variable entorno > archivo legacy
-        api_key = self.config.get('SHODAN_API_KEY')
-        if api_key:
-            return api_key
+        # Configuración de Shodan - Prioridad: .env luego shodan_api.txt
+        self.shodan_api_key = os.getenv('SHODAN_API_KEY')
+        if not self.shodan_api_key:
+            shodan_file = Path(__file__).parent / 'shodan_api.txt'
+            if shodan_file.exists():
+                try:
+                    with open(shodan_file, 'r') as f:
+                        self.shodan_api_key = f.read().strip()
+                except Exception:
+                    pass
         
-        # Compatibilidad con archivo legacy
-        legacy_file = BASE_DIR / "shodan_api.txt"
-        if legacy_file.exists():
-            try:
-                with open(legacy_file, 'r') as f:
-                    key = f.read().strip()
-                    if key:
-                        return key
-            except:
-                pass
-        
-        return None
+        # Configuración de timeouts
+        self.request_timeout = 10
+        self.api_timeout = 30
     
-    def get_abuseipdb_api_key(self) -> Optional[str]:
-        """Obtiene API key de AbuseIPDB"""
-        return self.config.get('ABUSEIPDB_API_KEY')
-    
-    def has_shodan_api(self) -> bool:
-        """Verifica si Shodan API está configurada"""
-        return bool(self.get_shodan_api_key())
-    
-    def get_virustotal_api_key(self) -> Optional[str]:
-        """Obtiene API key de VirusTotal"""
-        return self.config.get('VIRUSTOTAL_API_KEY')
-    
-    def has_virustotal_api(self) -> bool:
+    def has_virustotal_api(self):
         """Verifica si hay API key de VirusTotal configurada"""
-        return bool(self.get_virustotal_api_key())
+        return bool(self.virustotal_api_key and self.virustotal_api_key.strip())
     
-    def get_virustotal_delay(self) -> float:
-        """
-        Retorna el delay recomendado para VirusTotal según el plan.
-        Plan gratuito: 15 segundos (4 queries/min)
-        """
-        return 15.0  # Delay conservador para plan gratuito
+    def has_shodan_api(self):
+        """Verifica si hay API key de Shodan configurada"""
+        return bool(self.shodan_api_key and self.shodan_api_key.strip())
     
-    def has_abuseipdb_api(self) -> bool:
-        """Verifica si AbuseIPDB API está configurada"""
-        return bool(self.get_abuseipdb_api_key())
+    def has_abuseipdb_api(self):
+        """Verifica si hay API key de AbuseIPDB configurada"""
+        return bool(self.abuseipdb_api_key and self.abuseipdb_api_key.strip())
     
-    def get_api_delay(self, service: str) -> float:
-        """Obtiene delay configurado para un servicio"""
-        delays = {
-            'shodan': float(self.config.get('SHODAN_API_DELAY', 1.0)),
-            'abuseipdb': float(self.config.get('ABUSEIPDB_API_DELAY', 0.5)),
-            'default': float(self.config.get('DEFAULT_API_DELAY', 1.0))
-        }
-        return delays.get(service, delays['default'])
-
-# Instancia global de configuración
-api_config = APIConfig()
+    def get_abuseipdb_api_key(self):
+        """Obtiene la API key de AbuseIPDB"""
+        return self.abuseipdb_api_key
+    
+    def get_api_delay(self, api_name='default'):
+        """Obtiene el delay estándar para APIs (1 segundo)"""
+        return 1.0
+    
+    def get_api_timeout(self):
+        """Obtiene el timeout para APIs"""
+        return self.api_timeout
+    
+    def get_virustotal_delay(self):
+        """Obtiene el delay para VirusTotal (15 segundos para API pública)"""
+        return 15
+    
+    def get_virustotal_api_key(self):
+        """Obtiene la API key de VirusTotal"""
+        return self.virustotal_api_key
 
 class Config:
-    """Configuración global de la aplicación"""
+    """Configuración principal de la aplicación"""
     
-    # Directorios
-    OUTPUT_DIR = "salida"
+    # Headers HTTP estándar
+    DEFAULT_HEADERS = {
+        'User-Agent': 'Superficie-Tool/2.0 (Security Scanner)',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.5',
+        'Accept-Encoding': 'gzip, deflate',
+        'Connection': 'keep-alive',
+        'Upgrade-Insecure-Requests': '1'
+    }
     
-    # Archivo de salida único
-    _output_filename = None
+    # Configuración de análisis
+    DANGEROUS_PORTS = {
+        22: {
+            'service': 'SSH',
+            'risk': 'ALTO',
+            'description': 'Acceso SSH directo - objetivo común de ataques de fuerza bruta',
+            'mitigation': 'Usar puerto no estándar, autenticación por clave, fail2ban',
+            'alternatives': '2222, 2022, 22022'
+        },
+        21: {
+            'service': 'FTP',
+            'risk': 'ALTO', 
+            'description': 'Transferencia de archivos sin cifrado',
+            'mitigation': 'Usar SFTP (puerto 22) o FTPS (puerto 990)',
+            'alternatives': 'SFTP, FTPS'
+        },
+        23: {
+            'service': 'Telnet',
+            'risk': 'CRÍTICO',
+            'description': 'Protocolo sin cifrado - credenciales en texto plano',
+            'mitigation': 'Reemplazar con SSH (puerto 22)',
+            'alternatives': 'SSH'
+        },
+        3306: {
+            'service': 'MySQL',
+            'risk': 'ALTO',
+            'description': 'Base de datos MySQL expuesta públicamente',
+            'mitigation': 'Restringir acceso por IP, usar túnel SSH',
+            'alternatives': 'Túnel SSH, VPN'
+        },
+        5432: {
+            'service': 'PostgreSQL',
+            'risk': 'ALTO',
+            'description': 'Base de datos PostgreSQL expuesta públicamente',
+            'mitigation': 'Restringir acceso por IP, usar túnel SSH',
+            'alternatives': 'Túnel SSH, VPN'
+        },
+        3389: {
+            'service': 'RDP',
+            'risk': 'ALTO',
+            'description': 'Escritorio remoto Windows - ataques de fuerza bruta comunes',
+            'mitigation': 'Usar puerto no estándar, autenticación de dos factores',
+            'alternatives': '3390, 3391, VPN'
+        },
+        6379: {
+            'service': 'Redis',
+            'risk': 'CRÍTICO',
+            'description': 'Base de datos Redis sin autenticación por defecto',
+            'mitigation': 'Configurar autenticación, binding a localhost',
+            'alternatives': 'Túnel SSH, autenticación'
+        },
+        2375: {
+            'service': 'Docker API',
+            'risk': 'CRÍTICO',
+            'description': 'Docker API sin TLS - control total de contenedores',
+            'mitigation': 'Usar puerto 2376 con TLS, restringir acceso',
+            'alternatives': '2376 (TLS), socket Unix'
+        },
+        6443: {
+            'service': 'Kubernetes API',
+            'risk': 'CRÍTICO',
+            'description': 'API de Kubernetes - control total del cluster',
+            'mitigation': 'Autenticación RBAC, certificados cliente',
+            'alternatives': 'kubectl proxy, VPN'
+        }
+    }
     
-    # Timeouts y delays
-    DEFAULT_DELAY = 1.0
-    DNS_TIMEOUT = 4.0
-    HTTP_TIMEOUT = 10.0
-    TLS_TIMEOUT = 6.0
-    WHOIS_TIMEOUT = 5.0
+    # Configuración de timeouts
+    DEFAULT_TIMEOUT = 10
+    EXTENDED_TIMEOUT = 30
+    DEFAULT_DELAY = 0.5
     
-    # Headers de seguridad a verificar
-    SECURITY_HEADERS = [
-        "strict-transport-security",
-        "content-security-policy", 
-        "x-frame-options",
-        "x-content-type-options",
-        "referrer-policy",
-        "permissions-policy",
-        "server",
-        "x-powered-by"
+    # Configuración de directorios
+    OUTPUT_DIR = 'salida'
+    
+    @classmethod
+    def get_output_filename(cls):
+        """Genera nombre de archivo de salida con timestamp (una sola vez por ejecución)"""
+        global _output_filename
+        if _output_filename is None:
+            from datetime import datetime
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            _output_filename = f"superficie_scan_{timestamp}.txt"
+        return _output_filename
+    
+    @classmethod 
+    def get_output_filepath(cls, output_dir=None):
+        """Genera ruta completa del archivo de salida"""
+        from pathlib import Path
+        if output_dir is None:
+            output_dir = cls.OUTPUT_DIR
+        return Path(output_dir) / cls.get_output_filename()
+    
+    @classmethod
+    def reset_output_filename(cls):
+        """Reinicia el archivo de salida (para nuevas ejecuciones)"""
+        global _output_filename
+        _output_filename = None
+    
+    # Configuración de subdominios
+    COMMON_SUBDOMAINS = [
+        'www', 'mail', 'ftp', 'localhost', 'webmail', 'smtp', 'pop', 'ns1', 'webdisk',
+        'ns2', 'cpanel', 'whm', 'autodiscover', 'autoconfig', 'test', 'dev', 'api',
+        'admin', 'blog', 'shop', 'app', 'mobile', 'support', 'vpn', 'secure',
+        'portal', 'intranet', 'extranet', 'file', 'cloud', 'cdn', 'media',
+        'static', 'assets', 'images', 'video', 'docs', 'help', 'status'
     ]
     
-    # Tipos de registros DNS a consultar
-    DNS_RECORD_TYPES = ["A", "AAAA", "CNAME", "NS", "MX", "TXT"]
+    # Configuración de DNS
+    DNS_RECORD_TYPES = ['A', 'AAAA', 'MX', 'NS', 'TXT', 'CNAME', 'SOA']
+    DNS_TIMEOUT = 5
     
-    @staticmethod
-    def get_output_filename() -> str:
-        """Obtiene el nombre del archivo de salida único con fecha y hora"""
-        if Config._output_filename is None:
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            Config._output_filename = f"superficie_scan_{timestamp}.txt"
-        return Config._output_filename
+    # Configuración de HTTP
+    HTTP_TIMEOUT = 10
+    HTTP_MAX_REDIRECTS = 10
     
-    @staticmethod
-    def get_output_filepath() -> str:
-        """Obtiene la ruta completa del archivo de salida"""
-        return os.path.join(Config.OUTPUT_DIR, Config.get_output_filename())
+    # Configuración de TLS
+    TLS_TIMEOUT = 10
     
-    @staticmethod
-    def get_output_dir(module_name: str) -> str:
-        """Obtiene el directorio de salida para un módulo específico"""
-        return os.path.join(Config.OUTPUT_DIR, module_name)
+    # Configuración de WHOIS/ASN
+    WHOIS_TIMEOUT = 10
+    
+    # Configuración de Headers de Seguridad
+    SECURITY_HEADERS = {
+        'Strict-Transport-Security': {
+            'name': 'HSTS (HTTP Strict Transport Security)',
+            'description': 'Fuerza conexiones HTTPS',
+            'risk_if_missing': 'MEDIO',
+            'recommendation': 'Configurar HSTS con max-age apropiado'
+        },
+        'Content-Security-Policy': {
+            'name': 'CSP (Content Security Policy)', 
+            'description': 'Previene ataques XSS',
+            'risk_if_missing': 'ALTO',
+            'recommendation': 'Implementar CSP restrictiva'
+        },
+        'X-Frame-Options': {
+            'name': 'X-Frame-Options',
+            'description': 'Previene clickjacking',
+            'risk_if_missing': 'MEDIO',
+            'recommendation': 'Configurar DENY o SAMEORIGIN'
+        },
+        'X-Content-Type-Options': {
+            'name': 'X-Content-Type-Options',
+            'description': 'Previene MIME sniffing',
+            'risk_if_missing': 'BAJO',
+            'recommendation': 'Configurar nosniff'
+        },
+        'Referrer-Policy': {
+            'name': 'Referrer Policy',
+            'description': 'Controla información de referrer',
+            'risk_if_missing': 'BAJO',
+            'recommendation': 'Configurar strict-origin-when-cross-origin'
+        },
+        'Permissions-Policy': {
+            'name': 'Permissions Policy',
+            'description': 'Controla APIs del navegador',
+            'risk_if_missing': 'BAJO',
+            'recommendation': 'Deshabilitar APIs no necesarias'
+        }
+    }
 
-# Funciones de compatibilidad para mantener código existente
-def get_shodan_api_key() -> Optional[str]:
-    """Función de compatibilidad para obtener API key de Shodan"""
-    return api_config.get_shodan_api_key()
-
-def has_shodan_api() -> bool:
-    """Función de compatibilidad para verificar Shodan API"""
-    return api_config.has_shodan_api()
+# Instancia global de configuración de APIs
+api_config = APIConfig()
