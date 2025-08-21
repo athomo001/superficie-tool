@@ -30,7 +30,8 @@ from utils.dependencies import dep_manager
 from utils.common import (
     load_targets, to_domain_and_url, validate_domain, 
     print_status, colorize_text, ensure_dir, initialize_unified_output,
-    group_domains_by_parent, format_domain_groups, append_to_unified_output
+    group_domains_by_parent, format_domain_groups, append_to_unified_output,
+    show_ip_summary
 )
 
 # Importar módulos principales
@@ -136,6 +137,7 @@ def show_menu() -> str:
 
 {colorize_text('📋 ANÁLISIS:', 'white')}
 
+{colorize_text('[I]', 'cyan')} Mostrar resumen de IPs de todos los dominios
 {colorize_text('[G]', 'cyan')} Mostrar agrupación por dominio padre
 {colorize_text('[C]', 'cyan')} Configurar API key de Shodan
 {colorize_text('[0]', 'red')} Salir
@@ -176,6 +178,9 @@ def run_interactive_mode(domains: List[str], delay: float):
     """Ejecuta el modo interactivo"""
     ensure_dir(Config.OUTPUT_DIR)
     initialize_unified_output()
+    
+    # Mostrar resumen de IPs al comienzo
+    show_ip_summary(domains)
     
     # Mostrar agrupación inicial
     domain_groups = group_domains_by_parent(domains)
@@ -347,6 +352,10 @@ def run_interactive_mode(domains: List[str], delay: float):
             
             print_status("¡Escaneo COMPLETO finalizado!", "success")
             
+        elif option.upper() == "I":
+            print_status("Mostrando resumen de IPs...", "info")
+            show_ip_summary(domains)
+            
         elif option.upper() == "G":
             print_status("Mostrando agrupación por dominio padre...", "info")
             domain_groups = group_domains_by_parent(domains)
@@ -375,6 +384,9 @@ def run_batch_mode(domains: List[str], delay: float, modules: List[str], use_sho
     """Ejecuta modo batch con módulos específicos"""
     ensure_dir(Config.OUTPUT_DIR)
     initialize_unified_output()
+    
+    # Mostrar resumen de IPs al comienzo
+    show_ip_summary(domains)
     
     # Agregar agrupación inicial
     domain_groups = group_domains_by_parent(domains)

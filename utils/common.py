@@ -248,3 +248,116 @@ def print_progress(current: int, total: int, domain: str, action: str):
     domain_text = colorize_text(domain, "yellow")
     
     print(f"\r{progress_text} {action_text} {domain_text}", end='', flush=True)
+
+def resolve_domain_ips(domains: List[str]) -> Dict[str, str]:
+    """Resuelve las IPs de todos los dominios"""
+    import socket
+    
+    domain_ips = {}
+    
+    for domain in domains:
+        # Extraer dominio limpio
+        clean_domain, _ = to_domain_and_url(domain)
+        
+        try:
+            ip = socket.gethostbyname(clean_domain)
+            domain_ips[clean_domain] = ip
+        except socket.gaierror:
+            domain_ips[clean_domain] = "❌ No resuelve"
+        except Exception as e:
+            domain_ips[clean_domain] = f"❌ Error: {str(e)}"
+    
+    return domain_ips
+
+def format_ip_summary(domain_ips: Dict[str, str]) -> List[str]:
+    """Formatea el resumen de IPs para mostrar"""
+    lines = []
+    lines.append("🌐 RESUMEN DE IPs - TODOS LOS DOMINIOS")
+    lines.append("=" * 60)
+    lines.append("")
+    
+    # Calcular ancho máximo para alineación
+    max_domain_length = max(len(domain) for domain in domain_ips.keys()) if domain_ips else 0
+    
+    # Agrupar por IP para mostrar dominios que comparten IP
+    ip_to_domains = {}
+    for domain, ip in domain_ips.items():
+        if ip not in ip_to_domains:
+            ip_to_domains[ip] = []
+        ip_to_domains[ip].append(domain)
+    
+    # Mostrar tabla dominio -> IP
+    lines.append("📋 TABLA DOMINIO → IP:")
+    lines.append("-" * 40)
+    
+    for domain, ip in sorted(domain_ips.items()):
+        domain_padded = domain.ljust(max_domain_length)
+        if ip.startswith("❌"):
+            lines.append(f"   {domain_padded} → {ip}")
+        else:
+            lines.append(f"   {domain_padded} → {ip}")
+    
+    lines.append("")
+    
+    # Mostrar agrupación por IP
+    lines.append("🔗 AGRUPACIÓN POR IP:")
+    lines.append("-" * 40)
+    
+    for ip, domains in sorted(ip_to_domains.items()):
+        if ip.startswith("❌"):
+            continue  # Omitir IPs que no resolvieron
+            
+        if len(domains) > 1:
+            lines.append(f"   📍 IP: {ip}")
+            lines.append(f"      🏢 Dominios ({len(domains)}):")
+            for domain in sorted(domains):
+                lines.append(f"         • {domain}")
+            lines.append("")
+        else:
+            lines.append(f"   📍 IP: {ip} → {domains[0]}")
+    
+    lines.append("")
+    
+    # Estadísticas
+    total_domains = len(domain_ips)
+    resolved_domains = len([ip for ip in domain_ips.values() if not ip.startswith("❌")])
+    unique_ips = len(set([ip for ip in domain_ips.values() if not ip.startswith("❌")]))
+    
+    lines.append("📊 ESTADÍSTICAS:")
+    lines.append("-" * 40)
+    lines.append(f"   📈 Total dominios: {total_domains}")
+    lines.append(f"   ✅ Dominios resueltos: {resolved_domains}")
+    lines.append(f"   ❌ Dominios no resueltos: {total_domains - resolved_domains}")
+    lines.append(f"   🌐 IPs únicas: {unique_ips}")
+    
+    if unique_ips < resolved_domains:
+        shared_count = resolved_domains - unique_ips
+        lines.append(f"   🔗 Dominios compartiendo IP: {shared_count}")
+    
+    lines.append("")
+    
+    return lines
+
+def show_ip_summary(domains: List[str]):
+    """Muestra resumen de IPs de todos los dominios y lo guarda en el archivo"""
+    print_status("Resolviendo IPs de todos los dominios...", "info")
+    
+    # Resolver IPs
+    domain_ips = resolve_domain_ips(domains)
+    
+    # Formatear resumen
+    summary_lines = format_ip_summary(domain_ips)
+    
+    # Mostrar en pantalla
+    print()
+    for line in summary_lines:
+        print(line)
+    print()
+    
+    # Guardar en archivo
+    append_to_unified_output("RESUMEN_INICIAL", "IPs DE TODOS LOS DOMINIOS", summary_lines)
+    
+    print_status("Resumen de IPs completado", "success")
+    print()
+    
+    return domain_ips
