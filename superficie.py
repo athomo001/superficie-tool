@@ -31,7 +31,8 @@ from utils.common import (
     load_targets, to_domain_and_url, validate_domain, 
     print_status, colorize_text, ensure_dir, initialize_unified_output,
     group_domains_by_parent, format_domain_groups, append_to_unified_output,
-    show_ip_summary
+    show_ip_summary, show_only_domain_status, run_module_with_time_tracking,
+    run_virustotal_with_time_tracking
 )
 
 # Importar módulos principales
@@ -138,7 +139,9 @@ def show_menu() -> str:
 {colorize_text('📋 ANÁLISIS:', 'white')}
 
 {colorize_text('[I]', 'cyan')} Mostrar resumen de IPs de todos los dominios
+{colorize_text('[S]', 'cyan')} Verificar estado de dominios (vivos/muertos + redirecciones)
 {colorize_text('[G]', 'cyan')} Mostrar agrupación por dominio padre
+{colorize_text('[T]', 'cyan')} Mostrar total de dominios a procesar
 {colorize_text('[C]', 'cyan')} Configurar API key de Shodan
 {colorize_text('[0]', 'red')} Salir
 
@@ -174,94 +177,81 @@ def validate_domains(domains: List[str]) -> List[str]:
     
     return unique_domains
 
-def run_interactive_mode(domains: List[str], delay: float):
+def run_interactive_mode(domains: List[str], delay: float, output_format: str = None, report_name: str = None):
     """Ejecuta el modo interactivo"""
     ensure_dir(Config.OUTPUT_DIR)
     initialize_unified_output()
-    
-    # Mostrar resumen de IPs al comienzo
-    show_ip_summary(domains)
-    
-    # Mostrar agrupación inicial
-    domain_groups = group_domains_by_parent(domains)
-    group_lines = format_domain_groups(domain_groups)
-    append_to_unified_output("ANÁLISIS_INICIAL", "AGRUPACIÓN POR DOMINIO", group_lines)
     
     while True:
         option = show_menu()
         
         if option == "0":
             print_status(f"Resultados guardados en: {Config.get_output_filepath()}", "success")
+            
+            # Generar reportes en formatos adicionales si se solicita
+            if output_format:
+                print()
+                print_status("Generando reportes en formatos adicionales...", "info")
+                try:
+                    from core.report_generator import generate_reports
+                    
+                    # Usar el archivo de salida generado por el escaneo
+                    report_file = Config.get_output_filepath()
+                    
+                    if os.path.exists(report_file):
+                        generated_files = generate_reports(report_file, output_format, report_name)
+                        print_status(f"Reportes adicionales generados: {len(generated_files)} archivo(s)", "success")
+                    else:
+                        print_status("No se encontró archivo de reporte para procesar", "warning")
+                except ImportError:
+                    print_status("Módulo generador de reportes no disponible", "warning")
+                except Exception as e:
+                    print_status(f"Error generando reportes adicionales: {e}", "error")
+            
             break
             
         elif option == "1":
             if not dep_manager.is_available('dns.resolver'):
                 print_status("Para DNS avanzado instala: pip install dnspython", "warning")
-            print_status("Iniciando escaneo DNS...", "info")
-            scan_dns(domains, delay)
-            print_status("Escaneo DNS completado", "success")
+            run_module_with_time_tracking(scan_dns, domains, delay, "DNS")
             
         elif option == "2":
-            print_status("Iniciando escaneo ASN...", "info")
-            scan_asn(domains, delay)
-            print_status("Escaneo ASN completado", "success")
+            run_module_with_time_tracking(scan_asn, domains, delay, "ASN")
             
         elif option == "3":
-            print_status("Iniciando escaneo HTTP...", "info")
-            scan_http(domains, delay)
-            print_status("Escaneo HTTP completado", "success")
+            run_module_with_time_tracking(scan_http, domains, delay, "HTTP")
             
         elif option == "4":
-            print_status("Iniciando escaneo TLS...", "info")
-            scan_tls(domains, delay)
-            print_status("Escaneo TLS completado", "success")
+            run_module_with_time_tracking(scan_tls, domains, delay, "TLS")
             
         elif option == "5":
-            print_status("Iniciando escaneo de headers de seguridad...", "info")
-            scan_security_headers(domains, delay)
-            print_status("Escaneo de headers completado", "success")
+            run_module_with_time_tracking(scan_security_headers, domains, delay, "Headers")
             
         elif option == "6":
-            print_status("Iniciando escaneo de puertos peligrosos...", "info")
-            scan_ports(domains, delay)
-            print_status("Escaneo de puertos completado", "success")
+            run_module_with_time_tracking(scan_ports, domains, delay, "Puertos")
             
         elif option == "7":
-            print_status("Iniciando escaneo WHOIS...", "info")
-            scan_whois(domains, delay)
-            print_status("Escaneo WHOIS completado", "success")
+            run_module_with_time_tracking(scan_whois, domains, delay, "WHOIS")
             
         elif option == "8":
-            print_status("Iniciando búsqueda de subdominios...", "info")
-            scan_subdomains(domains, delay)
-            print_status("Búsqueda de subdominios completada", "success")
+            run_module_with_time_tracking(scan_subdomains, domains, delay, "Subdominios")
             
         elif option == "9":
-            print_status("Iniciando detección de tecnologías...", "info")
-            scan_technologies(domains, delay)
-            print_status("Detección de tecnologías completada", "success")
+            run_module_with_time_tracking(scan_technologies, domains, delay, "Tecnologías")
             
         elif option == "10":
-            print_status("Iniciando geolocalización IP...", "info")
-            scan_geolocation(domains, delay)
-            print_status("Geolocalización IP completada", "success")
+            run_module_with_time_tracking(scan_geolocation, domains, delay, "Geolocalización")
             
         elif option == "11":
-            print_status("Iniciando análisis de reputación IP...", "info")
-            scan_ip_reputation(domains, delay)
-            print_status("Análisis de reputación IP completado", "success")
+            run_module_with_time_tracking(scan_ip_reputation, domains, delay, "Reputación IP")
             
         elif option == "12":
-            print_status("Iniciando análisis VirusTotal...", "info")
-            for domain in domains:
-                lines = scan_virustotal_module(domain)
-                append_to_unified_output(domain, "VIRUSTOTAL", lines)
-            print_status("Análisis VirusTotal completado", "success")
+            run_virustotal_with_time_tracking(domains)
             
         elif option == "13":
             print_status("Ejecutando módulos básicos + reconocimiento pasivo (1→12)...", "info")
             
-            # Lista de módulos básicos + pasivos (actualizada para incluir VirusTotal)
+            # Lista de módulos básicos + pasivos
             all_basic_modules = [
                 ("DNS", scan_dns),
                 ("ASN", scan_asn),
@@ -273,29 +263,21 @@ def run_interactive_mode(domains: List[str], delay: float):
                 ("Subdominios", scan_subdomains),
                 ("Tecnologías", scan_technologies),
                 ("Geolocalización", scan_geolocation),
-                ("Reputación IP", scan_ip_reputation),
-                ("VirusTotal", lambda d, delay: None)  # Manejo especial para VirusTotal
+                ("Reputación IP", scan_ip_reputation)
             ]
             
             for module_name, scan_func in all_basic_modules:
-                print_status(f"Ejecutando módulo {module_name}...", "info")
-                if module_name == "VirusTotal":
-                    # Manejo especial para VirusTotal
-                    for domain in domains:
-                        lines = scan_virustotal_module(domain)
-                        append_to_unified_output(domain, "VIRUSTOTAL", lines)
-                else:
-                    scan_func(domains, delay)
-                print_status(f"Módulo {module_name} completado", "success")
+                run_module_with_time_tracking(scan_func, domains, delay, module_name)
+            
+            # VirusTotal al final
+            run_virustotal_with_time_tracking(domains)
             
             print_status("¡Escaneo completo de módulos básicos + pasivos finalizado!", "success")
             
         elif option == "14":
             if not dep_manager.is_available('mmh3'):
                 print_status("Para favicon hash instala: pip install mmh3", "warning")
-            print_status("Iniciando escaneo de favicon...", "info")
-            scan_favicon(domains, delay)
-            print_status("Escaneo de favicon completado", "success")
+            run_module_with_time_tracking(scan_favicon, domains, delay, "Favicon")
             
         elif option == "15":
             if not dep_manager.is_available('mmh3'):
@@ -308,12 +290,14 @@ def run_interactive_mode(domains: List[str], delay: float):
                 print_status("Usa opción [C] para configurar la API key", "info")
                 continue
                 
-            print_status("Iniciando escaneo de favicon con búsqueda en Shodan...", "info")
-            scan_shodan(domains, delay, use_api=True)
-            print_status("Escaneo de favicon con Shodan completado", "success")
+            run_module_with_time_tracking(lambda d, delay: scan_shodan(d, delay, use_api=True), domains, delay, "Shodan")
             
         elif option.upper() == "A":
             print_status("Ejecutando escaneo COMPLETO (todos los módulos)...", "info")
+            
+            # PRIMERO: Generar resumen de IPs al inicio
+            print_status("📊 Generando resumen inicial de IPs...", "info")
+            show_ip_summary(domains, "RESUMEN_INICIAL")
             
             # Todos los módulos básicos y pasivos
             all_modules = [
@@ -330,31 +314,64 @@ def run_interactive_mode(domains: List[str], delay: float):
                 ("Reputación IP", scan_ip_reputation)
             ]
             
+            # Ejecutar todos los módulos básicos
+            for module_name, scan_func in all_modules:
+                run_module_with_time_tracking(scan_func, domains, delay, module_name)
+            
+            # VirusTotal
+            run_virustotal_with_time_tracking(domains)
+            
             # Módulos especiales
-            special_modules = [
-                ("Favicon", scan_favicon)
-            ]
+            run_module_with_time_tracking(scan_favicon, domains, delay, "Favicon")
             
             # Verificar si incluir Shodan API
             api_key = get_shodan_api_key()
             if api_key:
-                special_modules.append(("Shodan", lambda d, delay: scan_shodan(d, delay, use_api=True)))
+                run_module_with_time_tracking(lambda d, delay: scan_shodan(d, delay, use_api=True), domains, delay, "Shodan")
                 print_status("✅ API de Shodan configurada - se incluirá búsqueda automática", "success")
             else:
                 print_status("⚠️  API de Shodan no configurada - solo hash de favicon", "warning")
             
-            complete_modules = all_modules + special_modules
+            # AL FINAL: Solo verificar estado de dominios si es necesario
+            print_status("Generando resúmenes finales...", "info")
+            print()
             
-            for module_name, scan_func in complete_modules:
-                print_status(f"Ejecutando módulo {module_name}...", "info")
-                scan_func(domains, delay)
-                print_status(f"Módulo {module_name} completado", "success")
+            # Estado de dominios (solo si hay pocos dominios para no hacer muy lento)
+            if len(domains) <= 20:
+                print_status("🔍 Verificando estado de dominios...", "info")
+                show_only_domain_status(domains)
+            else:
+                print_status(f"⏭️  Omitiendo verificación de estado (muchos dominios: {len(domains)})", "info")
+                print_status("💡 Usa opción [S] manualmente si quieres verificar el estado", "info")
             
             print_status("¡Escaneo COMPLETO finalizado!", "success")
             
         elif option.upper() == "I":
             print_status("Mostrando resumen de IPs...", "info")
             show_ip_summary(domains)
+            
+        elif option.upper() == "S":
+            print_status("Verificando estado de dominios...", "info")
+            show_only_domain_status(domains)
+            
+        elif option.upper() == "T":
+            total_domains = len(domains)
+            print_status(f"Total de dominios cargados: {total_domains}", "info")
+            if total_domains > 0:
+                print()
+                print("📋 Lista de dominios:")
+                for i, domain in enumerate(domains[:10], 1):
+                    clean_domain, _ = to_domain_and_url(domain)
+                    print(f"   {i:2d}. {clean_domain}")
+                
+                if total_domains > 10:
+                    print(f"   ... y {total_domains - 10} dominios más")
+                print()
+                
+                if total_domains > 20:
+                    print_status("💡 Sugerencia: Para listas grandes, considera usar modo batch", "info")
+                    print_status("   Ejemplo: python superficie.py targets.txt --batch --modules dns", "info")
+            print()
             
         elif option.upper() == "G":
             print_status("Mostrando agrupación por dominio padre...", "info")
@@ -380,18 +397,10 @@ def run_interactive_mode(domains: List[str], delay: float):
         
         print()  # Línea en blanco entre operaciones
 
-def run_batch_mode(domains: List[str], delay: float, modules: List[str], use_shodan_api: bool = False):
+def run_batch_mode(domains: List[str], delay: float, modules: List[str], use_shodan_api: bool = False, output_format: str = None, report_name: str = None):
     """Ejecuta modo batch con módulos específicos"""
     ensure_dir(Config.OUTPUT_DIR)
     initialize_unified_output()
-    
-    # Mostrar resumen de IPs al comienzo
-    show_ip_summary(domains)
-    
-    # Agregar agrupación inicial
-    domain_groups = group_domains_by_parent(domains)
-    group_lines = format_domain_groups(domain_groups)
-    append_to_unified_output("ANÁLISIS_INICIAL", "AGRUPACIÓN POR DOMINIO", group_lines)
     
     module_map = {
         'dns': ('DNS', scan_dns),
@@ -452,6 +461,26 @@ def run_batch_mode(domains: List[str], delay: float, modules: List[str], use_sho
         print_status(f"Módulo {module_name} completado", "success")
     
     print_status(f"Resultados guardados en: {Config.get_output_filepath()}", "success")
+    
+    # Generar reportes en formatos adicionales si se solicita
+    if output_format:
+        print()
+        print_status("Generando reportes en formatos adicionales...", "info")
+        try:
+            from core.report_generator import generate_reports
+            
+            # Usar el archivo de salida generado por el escaneo
+            report_file = Config.get_output_filepath()
+            
+            if os.path.exists(report_file):
+                generated_files = generate_reports(report_file, output_format, report_name)
+                print_status(f"Reportes adicionales generados: {len(generated_files)} archivo(s)", "success")
+            else:
+                print_status("No se encontró archivo de reporte para procesar", "warning")
+        except ImportError:
+            print_status("Módulo generador de reportes no disponible", "warning")
+        except Exception as e:
+            print_status(f"Error generando reportes adicionales: {e}", "error")
 
 def create_parser() -> argparse.ArgumentParser:
     """Crea el parser de argumentos"""
@@ -534,6 +563,17 @@ Formato del archivo de targets:
     )
     
     parser.add_argument(
+        '--out',
+        choices=['html', 'md', 'both', 'txt'],
+        help='Formato de reporte a generar (html, md, both, txt). Si no se especifica, solo se guarda en TXT legado'
+    )
+    
+    parser.add_argument(
+        '--name',
+        help='Nombre base para archivos de reporte (default: superficie_YYYYMMDD_HHMMSS)'
+    )
+    
+    parser.add_argument(
         '--version', '-v',
         action='version',
         version='Superficie Tool 2.0'
@@ -589,10 +629,11 @@ def main():
     try:
         if args.batch:
             print_status("Ejecutando en modo batch...", "info")
-            run_batch_mode(domains, args.delay, args.modules, args.shodan_api)
+            run_batch_mode(domains, args.delay, args.modules, args.shodan_api, args.out, args.name)
         else:
             print_status("Ejecutando en modo interactivo...", "info")
-            run_interactive_mode(domains, args.delay)
+            run_interactive_mode(domains, args.delay, args.out, args.name)
+        
     except KeyboardInterrupt:
         print()
         print_status("Operación cancelada por el usuario", "warning")

@@ -27,9 +27,11 @@ def get_favicon_hash(url_base: str) -> Optional[int]:
             favicon_url, 
             timeout=Config.HTTP_TIMEOUT,
             verify=False,  # Algunos sitios tienen problemas con SSL
+            allow_redirects=True,  # Seguir redirecciones
             headers={'User-Agent': 'SuperficieTool/1.0'}
         )
         
+        # Verificar que la respuesta sea exitosa
         if response.status_code != 200:
             return None
         
@@ -66,15 +68,17 @@ def get_favicon_info(domain: str) -> dict:
     try:
         import requests
         
-        # Verificar si el favicon existe
+        # Verificar si el favicon existe (permitir redirecciones)
         response = requests.head(
             info["favicon_url"],
             timeout=Config.HTTP_TIMEOUT,
             verify=False,
+            allow_redirects=True,  # Permitir redirecciones
             headers={'User-Agent': 'SuperficieTool/1.0'}
         )
         
-        if response.status_code == 200:
+        # Considerar códigos 2xx como exitosos
+        if 200 <= response.status_code < 300:
             info["available"] = True
             hash_value = get_favicon_hash(url_base)
             

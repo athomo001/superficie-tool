@@ -22,10 +22,14 @@ def get_crtsh_subdomains(domain: str) -> Set[str]:
     subdomains = set()
     
     try:
-        # Consulta a crt.sh
+        # Consulta a crt.sh con timeout reducido
         url = f"https://crt.sh/?q={quote(domain)}&output=json"
         
-        response = requests.get(url, timeout=30)
+        # Timeout reducido para evitar esperas largas
+        response = requests.get(url, timeout=15, headers={
+            'User-Agent': 'SubdomainScanner/1.0'
+        })
+        
         if response.status_code == 200:
             certificates = response.json()
             
@@ -47,9 +51,19 @@ def get_crtsh_subdomains(domain: str) -> Set[str]:
                         # O que sea exactamente el dominio
                         elif cert_domain == domain.lower():
                             subdomains.add(cert_domain)
-    
+        elif response.status_code == 429:
+            # Rate limit - esperar un poco
+            time.sleep(2)
+            
+    except requests.exceptions.Timeout:
+        raise Exception("crt.sh timeout (15s)")
+    except requests.exceptions.ConnectionError as e:
+        raise Exception(f"crt.sh conexión: {str(e)[:50]}...")
     except Exception as e:
-        print(f"Error consultando crt.sh: {e}")
+        raise Exception(f"crt.sh error: {str(e)[:50]}...")
+    except Exception as e:
+        # Error ya manejado en la función, solo re-lanzar
+        raise e
     
     return subdomains
 
@@ -89,57 +103,67 @@ def get_historical_dns_info(domain: str) -> Dict:
         "total_certificates": 0,
         "earliest_cert": None,
         "latest_cert": None,
-        "sources": []
+        "sources": [],
+        "errors": []
     }
     
-    # Fuente 1: crt.sh
+    # Fuente 1: crt.sh (con manejo de errores)
     try:
         crtsh_subs = get_crtsh_subdomains(domain)
         result["subdomains_found"].update(crtsh_subs)
         if crtsh_subs:
             result["sources"].append("crt.sh")
     except Exception as e:
+        result["errors"].append(f"crt.sh: {str(e)}")
+        # Si crt.sh falla, intentar una fuente alternativa más rápida
         pass
     
-    # Fuente 2: CertSpotter
-    try:
-        certspotter_subs = get_certspotter_subdomains(domain)
-        result["subdomains_found"].update(certspotter_subs)
-        if certspotter_subs:
-            result["sources"].append("certspotter")
-    except Exception as e:
-        pass
+    # Fuente 2: CertSpotter (solo si crt.sh falló o encontró pocos resultados)
+    if len(result["subdomains_found"]) < 5:
+        try:
+            certspotter_subs = get_certspotter_subdomains(domain)
+            result["subdomains_found"].update(certspotter_subs)
+            if certspotter_subs:
+                result["sources"].append("certspotter")
+        except Exception as e:
+            result["errors"].append(f"certspotter: {str(e)}")
     
-    # Obtener información detallada de certificados desde crt.sh
-    try:
-        url = f"https://crt.sh/?q={quote(domain)}&output=json"
-        response = requests.get(url, timeout=30)
-        
-        if response.status_code == 200:
-            certificates = response.json()
-            result["total_certificates"] = len(certificates)
+    # Obtener información detallada de certificados desde crt.sh (solo si no hubo errores críticos)
+    if not result["errors"] or any("timeout" not in error.lower() for error in result["errors"]):
+        try:
+            url = f"https://crt.sh/?q={quote(domain)}&output=json"
+            response = requests.get(url, timeout=10)  # Timeout más corto para detalles
             
-            # Procesar información de certificados
-            for cert in certificates:
-                # CAs emisoras
-                issuer = cert.get('issuer_name', '')
-                if issuer:
-                    result["certificate_authorities"].add(issuer)
+            if response.status_code == 200:
+                certificates = response.json()
+                result["total_certificates"] = len(certificates)
                 
-                # Fechas
-                not_before = cert.get('not_before')
-                not_after = cert.get('not_after')
-                
-                if not_before:
-                    if not result["earliest_cert"] or not_before < result["earliest_cert"]:
-                        result["earliest_cert"] = not_before
-                
-                if not_after:
-                    if not result["latest_cert"] or not_after > result["latest_cert"]:
-                        result["latest_cert"] = not_after
+                # Procesar información de certificados
+                for cert in certificates:
+                    # CAs emisoras
+                    issuer = cert.get('issuer_name', '')
+                    if issuer:
+                        result["certificate_authorities"].add(issuer)
+                    
+                    # Fechas
+                    not_before = cert.get('not_before')
+                    not_after = cert.get('not_after')
+                    
+                    if not_before:
+                        if not result["earliest_cert"] or not_before < result["earliest_cert"]:
+                            result["earliest_cert"] = not_before
+                    
+                    if not_after:
+                        if not result["latest_cert"] or not_after > result["latest_cert"]:
+                            result["latest_cert"] = not_after
+        
+        except Exception as e:
+            result["errors"].append(f"cert details: {str(e)}")
     
-    except Exception as e:
-        pass
+    # Si tenemos errores pero ningún subdominio, lanzar excepción
+    if result["errors"] and not result["subdomains_found"]:
+        error_summary = "; ".join(result["errors"])
+        raise Exception(error_summary)
     
     return result
 
@@ -192,19 +216,49 @@ def format_subdomain_report(dns_info: Dict) -> List[str]:
 
 def scan_subdomains(domains: List[str], delay: float = 2.0):
     """Escanea subdominios para múltiples dominios"""
+    import time
+    from utils.common import print_enhanced_progress
+    
     total = len(domains)
+    start_time = time.time()
     
     for i, domain in enumerate(domains, 1):
-        print_progress(i, total, domain, "SUBDOMINIOS")
+        error_msg = None
         
-        # Obtener información histórica
-        dns_info = get_historical_dns_info(domain)
-        
-        # Generar reporte
-        lines = format_subdomain_report(dns_info)
-        
-        # Guardar en archivo unificado
-        append_to_unified_output(domain, "SUBDOMINIOS", lines)
+        try:
+            # Mostrar progreso
+            print_enhanced_progress(start_time, i-1, total, domain, "SUBDOMINIOS")
+            
+            # Obtener información histórica
+            dns_info = get_historical_dns_info(domain)
+            
+            # Generar reporte
+            lines = format_subdomain_report(dns_info)
+            
+            # Guardar en archivo unificado
+            append_to_unified_output(domain, "SUBDOMINIOS", lines)
+            
+            # Progreso exitoso
+            print_enhanced_progress(start_time, i, total, domain, "SUBDOMINIOS ✅")
+            
+        except Exception as e:
+            error_msg = str(e)
+            # Mostrar progreso con error
+            print_enhanced_progress(start_time, i, total, domain, "SUBDOMINIOS", error_msg)
+            
+            # Guardar error en el reporte
+            error_lines = [
+                f"❌ Error obteniendo subdominios para {domain}",
+                f"   🚨 Detalles: {error_msg}",
+                "",
+                "ℹ️  Este error puede deberse a:",
+                "   • Timeout de crt.sh (servicio lento)",
+                "   • Rate limiting de APIs públicas",
+                "   • Problemas de conectividad",
+                "",
+                "💡 Solución: Reintentar más tarde o usar otros métodos"
+            ]
+            append_to_unified_output(domain, "SUBDOMINIOS", error_lines)
         
         # Delay entre dominios (más largo para no sobrecargar APIs públicas)
         if delay > 0 and i < total:

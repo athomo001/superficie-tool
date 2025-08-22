@@ -38,6 +38,10 @@ Una herramienta modular y robusta para reconocimiento de superficie de ataque qu
 - ✅ **Agrupación por dominio padre** para mejor organización de informes
 - ✅ **Detección de puertos peligrosos** con recomendaciones de seguridad
 - ✅ **Módulo ASN completamente funcional** con información detallada de Team Cymru
+- ✅ **Generador de reportes multi-formato** (HTML, Markdown, TXT mejorado)
+- ✅ **Reportes HTML responsivos** con modo claro/oscuro
+- ✅ **Análisis automático de criticidad** con KPIs y métricas
+- ✅ **Guardado organizado** en carpeta `salida/`
 
 ## 📦 Instalación
 
@@ -154,6 +158,18 @@ python superficie.py targets.txt --batch --modules shodan --shodan-api
 # Configurar API key de Shodan
 python superficie.py --setup-shodan
 
+# Generar reportes en HTML responsivo
+python superficie.py targets.txt --batch --out html
+
+# Generar reportes en Markdown
+python superficie.py targets.txt --batch --out md
+
+# Generar reportes en HTML + Markdown
+python superficie.py targets.txt --batch --out both
+
+# Generar reporte con nombre personalizado
+python superficie.py targets.txt --batch --out html --name mi_reporte_ejecutivo
+
 # Ver ayuda completa
 python superficie.py --help
 
@@ -194,6 +210,89 @@ salida/
 ```
 
 > ✅ **Corrección v2.0.1**: El archivo de salida ahora se genera una sola vez por ejecución, garantizando que todos los módulos se guarden en el mismo archivo unificado.
+
+## 📄 Formatos de Reportes
+
+### 🆕 Generador Multi-Formato v2.1
+
+Superficie Tool ahora puede generar reportes profesionales en múltiples formatos además del TXT clásico:
+
+#### 🌐 Reporte HTML Responsivo
+- **Diseño responsive** (máximo 1100px de ancho)
+- **Modo claro/oscuro** con toggle automático
+- **KPIs en cards** con métricas clave del análisis
+- **Navegación por anclas** y secciones colapsables
+- **Filtros dinámicos** (búsqueda por dominio, solo hallazgos)
+- **Tablas zebra** con badges de estado coloreados
+- **Botones de acción** (copiar sección, descargar HTML)
+- **Indicador de criticidad** automático en header
+
+#### 📝 Reporte Markdown
+- **Hallazgos clave** categorizados con emojis 🔴🟠🟡🟢
+- **Tablas estructuradas** para DNS, TLS, Headers, Puertos
+- **Checklist de mitigaciones** por nivel de criticidad
+- **Compatible** con GitHub, GitLab, y editores Markdown
+
+#### 📋 Reporte TXT Mejorado
+- **Formato legado mejorado** con estructura clara
+- **Hallazgos principales** al inicio del reporte
+- **Recomendaciones de mitigación** categorizadas
+- **Compatible** con el formato original para scripts
+
+### 🚨 Análisis Automático de Criticidad
+
+El sistema calcula automáticamente el nivel de criticidad basado en hallazgos:
+
+| Nivel | Criterios | Color |
+|-------|-----------|-------|
+| **CRÍTICO** 🔴 | Puertos peligrosos abiertos, TLS expira <30 días | Rojo |
+| **ALTO** 🟠 | TLS expira 30-60 días, servicios sensibles | Naranja |
+| **MEDIO** 🟡 | Headers de seguridad faltantes, configuraciones | Amarillo |
+| **BAJO** 🟢 | Sin hallazgos críticos, monitoreo preventivo | Verde |
+
+### 📊 KPIs Incluidos
+
+- **Dominios totales/vivos** - Estado general de la superficie
+- **IPs únicas** - Consolidación de infraestructura  
+- **Puertos peligrosos** - Servicios expuestos críticos
+- **Certificados por vencer** - Gestión de renovaciones
+- **Redirecciones** - Complejidad de routing
+
+### 💾 Uso de Formatos
+
+```bash
+# Solo escaneo (TXT legado por defecto)
+python superficie.py targets.txt --batch
+
+# Generar HTML profesional
+python superficie.py targets.txt --batch --out html
+
+# Generar Markdown para documentación
+python superficie.py targets.txt --batch --out md
+
+# Generar ambos formatos
+python superficie.py targets.txt --batch --out both
+
+# Con nombre personalizado
+python superficie.py targets.txt --batch --out html --name auditoria_q4_2024
+
+# Solo generar reportes desde archivo existente
+python core/report_generator.py salida/superficie_scan_20240810_143022.txt --out both --name reporte_final
+```
+
+### 📁 Estructura de Salidas
+
+Todos los archivos se guardan organizadamente en `salida/`:
+
+```
+salida/
+├── superficie_scan_20240810_143022.txt     # Reporte TXT original
+├── auditoria_q4_2024.html                 # Reporte HTML responsivo
+├── auditoria_q4_2024.md                   # Reporte Markdown
+└── dns/                                    # Archivos específicos por módulo
+    ├── example.com.txt
+    └── ...
+```
 
 #### Formato del archivo de salida:
 ```
