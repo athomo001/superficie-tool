@@ -254,57 +254,51 @@ class ReportParser:
     def _parse_asn(self, domain: DomainData, content: str):
         """Extrae información ASN"""
         lines = content.split('\n')
-        asn_data = []
+        asn_numbers = set()
         
         for line in lines:
             line = line.strip()
             if not line or line.startswith('#') or line.startswith('='):
                 continue
                 
-            # Formato: dominio | IP | ASN info | ...
+            # Formato: dominio | IP | ASN info | organización, país | rango | registro | fecha
             if "|" in line and ("ASN" in line or "AS" in line):
                 parts = [p.strip() for p in line.split("|")]
-                if len(parts) >= 4:  # dominio | IP | ASN | descripción
+                if len(parts) >= 4:
                     ip = parts[1]
                     asn_info = parts[2]
-                    org_info = parts[3]
+                    org_info = parts[3] if len(parts) > 3 else ""
+                    network_range = parts[4] if len(parts) > 4 else ""
+                    registry = parts[5] if len(parts) > 5 else ""
+                    date = parts[6] if len(parts) > 6 else ""
                     
                     # Extraer número ASN
                     asn_match = re.search(r'ASN\s+(\d+)', asn_info)
                     if asn_match:
                         asn_number = asn_match.group(1)
+                        asn_numbers.add(asn_number)
                         
-                        # Almacenar datos ASN estructurados
-                        domain.whois_data[f"ASN_{ip}"] = f"AS{asn_number}"
-                        domain.whois_data[f"Organización_{ip}"] = org_info
-                        asn_data.append(f"AS{asn_number} - {org_info} ({ip})")
+                        # Almacenar datos ASN completos
+                        domain.whois_data[f"ASN {ip}"] = f"AS{asn_number}"
+                        domain.whois_data[f"Organización {ip}"] = org_info
+                        domain.whois_data[f"Rango Red {ip}"] = network_range
+                        domain.whois_data[f"Registro {ip}"] = registry
+                        domain.whois_data[f"Fecha {ip}"] = date
             
             # También buscar líneas con formato "ASN: XXXXX"
             if line.startswith("ASN:") or "AS Number:" in line:
                 domain.whois_data["ASN"] = line.split(":", 1)[1].strip()
-            
-            # Buscar información del proveedor
-            if "ISP:" in line or "Organization:" in line:
-                domain.whois_data["ISP"] = line.split(":", 1)[1].strip()
         
-        # Si encontramos múltiples ASN, crear un resumen
-        if asn_data:
-            # Agrupar por ASN
-            asn_summary = {}
-            for entry in asn_data:
-                asn_part = entry.split(" - ")[0]  # AS13335
-                if asn_part not in asn_summary:
-                    asn_summary[asn_part] = []
-                asn_summary[asn_part].append(entry)
+        # Agregar ASN principal si hay múltiples
+        if asn_numbers:
+            # Contar occurrencias por ASN
+            asn_counts = {}
+            for asn in asn_numbers:
+                asn_counts[asn] = asn_counts.get(asn, 0) + 1
             
-            # Crear resumen compacto
-            if len(asn_summary) == 1:
-                asn_key = list(asn_summary.keys())[0]
-                domain.whois_data["ASN_Principal"] = asn_key
-                org_name = asn_data[0].split(" - ")[1].split(" (")[0]
-                domain.whois_data["ISP_Principal"] = org_name
-            else:
-                domain.whois_data["ASN_Múltiples"] = f"{len(asn_summary)} ASN diferentes"
+            # El ASN principal es el más frecuente
+            main_asn = max(asn_counts.keys(), key=lambda x: asn_counts[x])
+            domain.whois_data["ASN Principal"] = f"AS{main_asn}"
     
     def _parse_http(self, domain: DomainData, content: str):
         """Extrae información HTTP"""
@@ -637,7 +631,7 @@ class ReportGenerator:
         }}
         
         .container {{
-            max-width: 1100px;
+            max-width: 1600px;
             margin: 0 auto;
             padding: 20px;
         }}
@@ -647,11 +641,11 @@ class ReportGenerator:
             justify-content: space-between;
             align-items: center;
             margin-bottom: 40px;
-            padding: 40px 30px;
+            padding: 50px 40px;
             background: var(--card-bg);
             border-radius: 12px;
             border: 2px solid var(--border-color);
-            min-height: 120px;
+            min-height: 160px;
         }}
         
         .header-left {{
@@ -729,10 +723,10 @@ class ReportGenerator:
         
         .kpis {{
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 25px;
-            margin-bottom: 40px;
-            padding: 30px;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 15px;
+            margin-bottom: 30px;
+            padding: 20px;
             background: var(--card-bg);
             border-radius: 12px;
             border: 2px solid var(--border-color);
@@ -740,8 +734,8 @@ class ReportGenerator:
         
         .kpi-card {{
             background: var(--bg-color);
-            padding: 30px 20px;
-            border-radius: 12px;
+            padding: 15px 10px;
+            border-radius: 8px;
             border: 1px solid var(--border-color);
             text-align: center;
             transition: transform 0.2s ease, box-shadow 0.2s ease;
@@ -753,39 +747,50 @@ class ReportGenerator:
         }}
         
         .kpi-value {{
-            font-size: 2.5em;
+            font-size: 1.4em;
             font-weight: 700;
             color: var(--primary-color);
-            margin-bottom: 8px;
+            margin-bottom: 4px;
+        }}
+        
+        .kpi-value.danger {{
+            color: var(--danger-color);
         }}
         
         .kpi-card div:last-child {{
-            font-size: 0.95rem;
+            font-size: 0.75rem;
             color: var(--text-color);
             opacity: 0.8;
             font-weight: 500;
+            line-height: 1.2;
         }}
         
         /* Responsive KPIs */
         @media (max-width: 1024px) {{
             .kpis {{
-                grid-template-columns: repeat(2, 1fr);
-                padding: 25px;
+                grid-template-columns: repeat(3, 1fr);
+                padding: 15px;
+                gap: 12px;
             }}
         }}
         
         @media (max-width: 576px) {{
             .kpis {{
-                grid-template-columns: 1fr;
-                padding: 20px;
+                grid-template-columns: repeat(2, 1fr);
+                padding: 15px;
+                gap: 10px;
             }}
             
             .kpi-card {{
-                padding: 25px 15px;
+                padding: 12px 8px;
             }}
             
             .kpi-value {{
-                font-size: 2.2em;
+                font-size: 1.2em;
+            }}
+            
+            .kpi-card div:last-child {{
+                font-size: 0.7rem;
             }}
         }}
         
@@ -806,46 +811,41 @@ class ReportGenerator:
             color: var(--text-color);
         }}
         
-        /* Grilla de resultados de dominios - adaptativa */
+        /* Grilla de resultados de dominios - CSS Grid más ancho */
         .domains-grid {{
             display: grid;
-            gap: 25px;
+            gap: 20px;
             margin-top: 20px;
-            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+            grid-template-columns: repeat(2, 1fr);
+            grid-auto-rows: min-content;
             align-items: start;
+            max-width: 100%;
         }}
         
-        /* Layouts específicos según cantidad de items */
+        .domains-grid > .domain-section {{
+            /* Remover propiedades de flexbox */
+        }}
+        
+        /* Layout siempre 2×N - simplificado */
         .domains-grid.single-item {{
             grid-template-columns: 1fr;
-            max-width: 800px;
+            max-width: 600px;
             margin: 20px auto 0;
         }}
         
-        .domains-grid.two-items {{
-            grid-template-columns: repeat(2, 1fr);
-        }}
-        
-        .domains-grid.multi-items {{
-            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
-        }}
-        
-        /* Para pantallas grandes: máximo 2 columnas */
+        /* Para pantallas grandes: mantener 2×N */
         @media (min-width: 1200px) {{
             .domains-grid {{
-                grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
-                max-width: 100%;
-            }}
-            
-            .domains-grid.single-item {{
-                max-width: 900px;
+                grid-template-columns: repeat(2, 1fr);
+                gap: 30px;
             }}
         }}
         
-        /* Para tablets: 1-2 columnas según espacio */
+        /* Para tablets: mantener 2×N */
         @media (max-width: 1024px) {{
             .domains-grid {{
-                grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+                grid-template-columns: repeat(2, 1fr);
+                gap: 20px;
             }}
             
             .domains-grid.single-item {{
@@ -854,12 +854,10 @@ class ReportGenerator:
             }}
         }}
         
-        /* Para móviles: siempre 1 columna */
+        /* Para móviles: cambiar a 1×N */
         @media (max-width: 768px) {{
             .domains-grid,
-            .domains-grid.single-item,
-            .domains-grid.two-items,
-            .domains-grid.multi-items {{
+            .domains-grid.single-item {{
                 grid-template-columns: 1fr;
                 gap: 20px;
                 max-width: 100%;
@@ -883,7 +881,12 @@ class ReportGenerator:
             border: 2px solid var(--border-color);
             border-radius: 12px;
             overflow: hidden;
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, height 0.3s ease;
+            display: flex;
+            flex-direction: column;
+            height: auto;
+            min-height: auto;
+            min-width: 500px;
         }}
         
         .domain-section:hover {{
@@ -893,12 +896,33 @@ class ReportGenerator:
         
         .domain-header {{
             background: var(--card-bg);
-            padding: 20px;
+            padding: 15px 12px;
             cursor: pointer;
             display: flex;
             justify-content: space-between;
-            align-items: center;
+            align-items: flex-start;
             border-bottom: 1px solid var(--border-color);
+            flex-wrap: wrap;
+            gap: 8px;
+        }}
+        
+        .domain-header h3 {{
+            margin: 0;
+            font-size: 1.1rem;
+            font-weight: 600;
+            flex: 1;
+            min-width: 200px;
+            word-break: break-word;
+        }}
+        
+        .domain-info {{
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+            justify-content: flex-end;
+            flex: 1;
+            min-width: 200px;
         }}
         
         .domain-header:hover {{
@@ -906,26 +930,27 @@ class ReportGenerator:
             color: white;
         }}
         
-        .domain-header h3 {{
-            margin: 0;
-            font-size: 1.2rem;
-            font-weight: 600;
-        }}
-        
         .domain-content {{
-            display: none;
-            padding: 25px;
+            max-height: 0;
+            overflow: hidden;
+            padding: 0 25px;
             background: var(--bg-color);
+            transition: max-height 0.3s ease, padding 0.3s ease;
+            height: auto;
         }}
         
         .domain-content.active {{
-            display: block;
+            max-height: 10000px;
+            height: auto;
+            padding: 25px;
+            overflow: visible;
         }}
         
         .module-section {{
             margin-bottom: 20px;
             border: 1px solid var(--border-color);
             border-radius: 5px;
+            overflow: visible;
         }}
         
         .module-header {{
@@ -938,22 +963,32 @@ class ReportGenerator:
         .module-content {{
             display: none;
             padding: 15px;
+            overflow: visible;
+            max-height: none;
         }}
         
         .module-content.active {{
             display: block;
+            overflow: visible;
         }}
         
         table {{
             width: 100%;
             border-collapse: collapse;
             margin: 10px 0;
+            table-layout: auto;
+            overflow: visible;
+            word-wrap: break-word;
         }}
         
         th, td {{
-            padding: 8px 12px;
+            padding: 12px 15px;
             text-align: left;
             border: 1px solid var(--border-color);
+            vertical-align: top;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            hyphens: auto;
         }}
         
         th {{
@@ -965,16 +1000,47 @@ class ReportGenerator:
             background: var(--card-bg);
         }}
         
-        .status-badge {{
-            padding: 3px 8px;
-            border-radius: 10px;
-            font-size: 0.8em;
-            font-weight: bold;
+        /* Celdas de estado con mejor espaciado pero flexibles */
+        td:last-child {{
+            min-width: 100px;
+            padding: 10px 12px;
+            word-wrap: break-word;
         }}
         
-        .status-success {{ background: var(--success-color); color: white; }}
-        .status-warning {{ background: var(--warning-color); color: black; }}
-        .status-danger {{ background: var(--danger-color); color: white; }}
+        /* Todas las celdas pueden expandirse verticalmente */
+        td {{
+            white-space: normal;
+            word-break: break-word;
+            line-height: 1.4;
+        }}
+        
+        .status-badge {{
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.75em;
+            font-weight: bold;
+            text-align: center;
+            min-width: 60px;
+            margin: 2px 0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }}
+        
+        .status-success {{ 
+            background: var(--success-color); 
+            color: white; 
+            border: 1px solid rgba(255,255,255,0.3);
+        }}
+        .status-warning {{ 
+            background: var(--warning-color); 
+            color: #333; 
+            border: 1px solid rgba(0,0,0,0.2);
+        }}
+        .status-danger {{ 
+            background: var(--danger-color); 
+            color: white; 
+            border: 1px solid rgba(255,255,255,0.3);
+        }}
         
         .danger-badge {{ animation: pulse 2s infinite; }}
         .warning-badge {{ animation: pulse 3s infinite; }}
@@ -1054,7 +1120,7 @@ class ReportGenerator:
                 <div>IPs Únicas</div>
             </div>
             <div class="kpi-card">
-                <div class="kpi-value">{kpis['dangerous_ports']}</div>
+                <div class="kpi-value{' danger' if kpis['dangerous_ports'] > 0 else ''}">{kpis['dangerous_ports']}</div>
                 <div>Puertos Peligrosos</div>
             </div>
             <div class="kpi-card">
@@ -1095,6 +1161,29 @@ class ReportGenerator:
         function toggleDomain(domainName) {
             const content = document.getElementById('domain-' + domainName.replace(/\\./g, '-'));
             content.classList.toggle('active');
+            
+            // Forzar reorganización completa del grid con delay más largo
+            setTimeout(() => {
+                forceGridReorganization();
+            }, 400); // Más tiempo para que termine la animación
+        }
+        
+        function forceGridReorganization() {
+            const container = document.getElementById('domainsContainer');
+            const sections = Array.from(container.querySelectorAll('.domain-section'));
+            
+            // Remover todos los elementos
+            sections.forEach(section => section.remove());
+            
+            // Forzar reflow
+            container.offsetHeight;
+            
+            // Reagregar todos los elementos
+            sections.forEach(section => container.appendChild(section));
+            
+            // Ajustar layout
+            const visibleDomains = document.querySelectorAll('.domain-section:not([style*="display: none"])');
+            adjustGridLayout(container, visibleDomains.length);
         }
         
         function toggleModule(domainName, moduleName) {
@@ -1121,16 +1210,18 @@ class ReportGenerator:
         }
         
         function adjustGridLayout(container, visibleCount) {
-            // Remover clases existentes
-            container.classList.remove('single-item', 'two-items', 'multi-items');
+            // Solo manejar el caso de 1 item (centrado)
+            container.classList.remove('single-item');
             
             if (visibleCount === 1) {
                 container.classList.add('single-item');
-            } else if (visibleCount === 2) {
-                container.classList.add('two-items');
-            } else {
-                container.classList.add('multi-items');
             }
+            // Para 2 o más items, usar el grid 2×N por defecto
+            
+            // Forzar recálculo del layout CSS Grid
+            container.style.display = 'none';
+            container.offsetHeight; // Trigger reflow
+            container.style.display = 'grid';
         }
         
         function copySection(elementId) {
@@ -1238,7 +1329,7 @@ class ReportGenerator:
         <div class="domain-section" data-domain="{domain_name}">
             <div class="domain-header" onclick="toggleDomain('{domain_name}')">
                 <h3>🌐 {domain_name}</h3>
-                <div>
+                <div class="domain-info">
                     <span class="status-badge status-{status_class}">{status_text}</span>
                     <span>📍 {domain.ip}</span>
                     {alert_badges}
@@ -1397,7 +1488,7 @@ class ReportGenerator:
                 html += f'''<tr>
                     <td><strong>{port}</strong></td>
                     <td>{service}</td>
-                    <td title="{description}">{description[:50]}{'...' if len(description) > 50 else ''}</td>
+                    <td title="{description}">{description}</td>
                     <td><span class="status-badge status-{level_class}">{level_emoji} {level}</span></td>
                 </tr>'''
         else:
@@ -1407,7 +1498,7 @@ class ReportGenerator:
                 html += f'''<tr>
                     <td><strong>{port}</strong></td>
                     <td>Desconocido</td>
-                    <td title="{description}">{description[:50]}{'...' if len(description) > 50 else ''}</td>
+                    <td title="{description}">{description}</td>
                     <td><span class="status-badge status-danger">🚨 Abierto</span></td>
                 </tr>'''
         
@@ -1481,15 +1572,48 @@ class ReportGenerator:
         html = "<table><tr><th>Campo</th><th>Valor</th></tr>"
         
         # Buscar campos relacionados con ASN
-        asn_fields = {key: value for key, value in domain.whois_data.items() 
-                     if "ASN" in key or key in ["ISP", "Organization"]}
+        asn_fields = {}
+        ips_processed = set()
+        
+        # Primero agregar ASN principal si existe
+        if "ASN Principal" in domain.whois_data:
+            asn_fields["ASN Principal"] = domain.whois_data["ASN Principal"]
+        
+        # Procesar datos por IP para mantener orden
+        for key, value in domain.whois_data.items():
+            if key.startswith("ASN "):
+                ip = key.replace("ASN ", "")
+                if ip not in ips_processed:
+                    ips_processed.add(ip)
+                    asn_fields[f"ASN {ip}"] = value
+                    
+                    # Agregar información adicional de esta IP
+                    if f"Organización {ip}" in domain.whois_data:
+                        asn_fields[f"Organización {ip}"] = domain.whois_data[f"Organización {ip}"]
+                    if f"Rango Red {ip}" in domain.whois_data:
+                        asn_fields[f"Rango Red {ip}"] = domain.whois_data[f"Rango Red {ip}"]
+                    if f"Registro {ip}" in domain.whois_data:
+                        asn_fields[f"Registro {ip}"] = domain.whois_data[f"Registro {ip}"]
+                    if f"Fecha {ip}" in domain.whois_data:
+                        asn_fields[f"Fecha {ip}"] = domain.whois_data[f"Fecha {ip}"]
+        
+        # Si no encontramos datos estructurados, buscar cualquier campo ASN
+        if not asn_fields:
+            asn_fields = {key: value for key, value in domain.whois_data.items() 
+                         if "ASN" in key.upper() or key in ["ISP", "Organization"]}
         
         if not asn_fields:
             return "<p>Sin información ASN</p>"
         
         for key, value in asn_fields.items():
             display_key = key.replace("_", " ").title()
-            html += f"<tr><td>{display_key}</td><td>{value}</td></tr>"
+            # Aplicar estilos especiales para mejor legibilidad
+            if "Principal" in key:
+                html += f"<tr><td><strong>{display_key}</strong></td><td><strong>{value}</strong></td></tr>"
+            elif any(word in key for word in ["ASN", "Organización"]):
+                html += f"<tr><td><strong>{display_key}</strong></td><td>{value}</td></tr>"
+            else:
+                html += f"<tr><td>{display_key}</td><td>{value}</td></tr>"
         
         html += "</table>"
         return html
