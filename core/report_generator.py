@@ -88,11 +88,11 @@ class ReportParser:
                 domain_name = line.replace("DOMINIO:", "").strip()
                 
                 # Procesar módulo anterior si existe
-                if current_domain and current_module and current_domain not in ["ANÁLISIS_INICIAL", "RESUMEN_INICIAL"]:
+                if current_domain and current_module and current_domain not in ["ANÁLISIS_INICIAL", "RESUMEN_INICIAL", "ANÁLISIS"]:
                     self._process_module_content(current_domain, current_module, module_content)
                 
                 # Ignorar dominios de metadata
-                if domain_name in ["ANÁLISIS_INICIAL", "RESUMEN_INICIAL"]:
+                if domain_name in ["ANÁLISIS_INICIAL", "RESUMEN_INICIAL", "ANÁLISIS"]:
                     current_domain = None
                     current_module = None
                     module_content = []
@@ -173,9 +173,40 @@ class ReportParser:
                                             self.domains[domain_name].http_status = int(status_match.group(1))
                     j += 1
         
+        # Buscar sección de resumen de estado de dominios
+        in_status_section = False
+        status_section_started = False  # Para ignorar la primera línea de separadores
+        for i, line in enumerate(lines):
+            line = line.strip()
+            if "RESUMEN DE ESTADO DE DOMINIOS" in line:
+                in_status_section = True
+                status_section_started = False  # Resetear bandera
+                continue
+            elif in_status_section and line.startswith("="):
+                if not status_section_started:
+                    # Primera línea de separadores después del título, ignorar
+                    status_section_started = True
+                    continue
+                else:
+                    # Segunda línea de separadores, fin de sección
+                    in_status_section = False
+                    continue
+            elif in_status_section and "|" in line and ("VIVO" in line or "MUERTO" in line):
+                # Parsear línea: "cecasalud.cl | 104.21.112.1 | VIVO"
+                parts = [p.strip() for p in line.split("|")]
+                if len(parts) == 3:
+                    domain_name = parts[0]
+                    ip = parts[1]
+                    status = parts[2]
+                    
+                    if domain_name in self.domains:
+                        if ip != "Sin IP":
+                            self.domains[domain_name].ip = ip
+                        self.domains[domain_name].is_alive = (status == "VIVO")
+        
         # Si no encontramos estado de dominios, marcar como vivos si tienen IP
         for domain in self.domains.values():
-            if domain.ip != "Sin IP" and not domain.is_alive:
+            if domain.ip != "Sin IP":
                 domain.is_alive = True  # Asumir vivo si tiene IP
                 
         # Si tenemos información ASN pero no IP, usar la primera IP de ASN
@@ -981,6 +1012,37 @@ class ReportGenerator:
             word-wrap: break-word;
         }}
         
+        /* Contenedor con scroll para tablas largas ASN */
+        .asn-table-container {{
+            max-height: 400px;
+            overflow-y: auto;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            margin: 10px 0;
+        }}
+        
+        .asn-table-container table {{
+            margin: 0;
+            border-radius: 0;
+        }}
+        
+        .asn-table-container::-webkit-scrollbar {{
+            width: 8px;
+        }}
+        
+        .asn-table-container::-webkit-scrollbar-track {{
+            background: var(--bg-color);
+        }}
+        
+        .asn-table-container::-webkit-scrollbar-thumb {{
+            background: var(--border-color);
+            border-radius: 4px;
+        }}
+        
+        .asn-table-container::-webkit-scrollbar-thumb:hover {{
+            background: var(--primary-color);
+        }}
+        
         th, td {{
             padding: 12px 15px;
             text-align: left;
@@ -1569,8 +1631,6 @@ class ReportGenerator:
         if not domain.whois_data:
             return "<p>Sin información ASN</p>"
         
-        html = "<table><tr><th>Campo</th><th>Valor</th></tr>"
-        
         # Buscar campos relacionados con ASN
         asn_fields = {}
         ips_processed = set()
@@ -1605,18 +1665,26 @@ class ReportGenerator:
         if not asn_fields:
             return "<p>Sin información ASN</p>"
         
+        # Crear tabla
+        table_html = "<table><tr><th>Campo</th><th>Valor</th></tr>"
+        
         for key, value in asn_fields.items():
             display_key = key.replace("_", " ").title()
             # Aplicar estilos especiales para mejor legibilidad
             if "Principal" in key:
-                html += f"<tr><td><strong>{display_key}</strong></td><td><strong>{value}</strong></td></tr>"
+                table_html += f"<tr><td><strong>{display_key}</strong></td><td><strong>{value}</strong></td></tr>"
             elif any(word in key for word in ["ASN", "Organización"]):
-                html += f"<tr><td><strong>{display_key}</strong></td><td>{value}</td></tr>"
+                table_html += f"<tr><td><strong>{display_key}</strong></td><td>{value}</td></tr>"
             else:
-                html += f"<tr><td>{display_key}</td><td>{value}</td></tr>"
+                table_html += f"<tr><td>{display_key}</td><td>{value}</td></tr>"
         
-        html += "</table>"
-        return html
+        table_html += "</table>"
+        
+        # Si hay muchas entradas (más de 10 filas), usar contenedor con scroll
+        if len(asn_fields) > 10:
+            return f'<div class="asn-table-container">{table_html}</div><p style="font-size: 0.9em; color: var(--text-color); opacity: 0.7; margin: 5px 0;"><em>📋 {len(asn_fields)} entradas ASN (scroll para ver más)</em></p>'
+        else:
+            return table_html
     
     def generate_markdown(self, base_name: str) -> str:
         """Genera reporte en formato Markdown"""

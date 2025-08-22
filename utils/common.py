@@ -809,6 +809,100 @@ def show_only_domain_status(domains: List[str]):
     
     return domain_status
 
+def quick_domain_status_check(domains: List[str]):
+    """Verificación rápida de estado de dominios después de módulos individuales"""
+    print()
+    print_status("Verificando estado de dominios...", "info")
+    
+    # Importar requests solo si está disponible
+    try:
+        import requests
+    except ImportError:
+        print_status("Módulo requests no disponible - solo verificación de IP", "warning")
+        requests = None
+    
+    # Resolver IPs rápidamente
+    domain_ips = resolve_domain_ips(domains)
+    
+    # Mostrar resumen rápido
+    alive_count = 0
+    results = []
+    
+    for domain in domains:
+        clean_domain, _ = to_domain_and_url(domain)
+        ip = domain_ips.get(clean_domain, "Sin IP")
+        
+        # Verificación básica: si tiene IP, probablemente está vivo
+        if ip != "Sin IP":
+            is_alive = True
+            status_code = "N/A"
+            alive_count += 1
+            
+            # Si requests está disponible, hacer verificación HTTP
+            if requests:
+                try:
+                    url = f"http://{clean_domain}"
+                    response = requests.get(url, timeout=3, allow_redirects=True, 
+                                          headers={'User-Agent': 'Mozilla/5.0'})
+                    status_code = response.status_code
+                except:
+                    # Si HTTP falla, intentar HTTPS
+                    try:
+                        url = f"https://{clean_domain}"
+                        response = requests.get(url, timeout=3, allow_redirects=True,
+                                              headers={'User-Agent': 'Mozilla/5.0'})
+                        status_code = response.status_code
+                    except:
+                        # Si ambos fallan, mantener como vivo pero sin servicio web
+                        status_code = "No web"
+        else:
+            is_alive = False
+            status_code = "N/A"
+        
+        results.append({
+            'domain': clean_domain,
+            'ip': ip,
+            'alive': is_alive,
+            'status': status_code
+        })
+    
+    # Mostrar resultados en formato compacto
+    print()
+    print(f"{colorize_text('📋 RESUMEN RÁPIDO:', 'cyan')}")
+    print("="*60)
+    
+    for result in results:
+        status_icon = "✅" if result['alive'] else "❌"
+        status_text = "Vivo" if result['alive'] else "Muerto"
+        ip_text = result['ip'] if result['ip'] != "Sin IP" else "Sin IP"
+        
+        print(f"{status_icon} {colorize_text(result['domain'], 'white')} | {colorize_text(ip_text, 'cyan')} | {colorize_text(status_text, 'green' if result['alive'] else 'red')}")
+    
+    print("="*60)
+    print(f"📊 {colorize_text(f'Total: {len(domains)} dominios, {alive_count} vivos', 'yellow')}")
+    print()
+    
+    # Guardar información en el archivo de salida
+    lines = [
+        "",
+        "================================================================================",
+        "RESUMEN DE ESTADO DE DOMINIOS",
+        "================================================================================",
+        f"Verificación realizada: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+        ""
+    ]
+    
+    for result in results:
+        status_text = "VIVO" if result['alive'] else "MUERTO"
+        lines.append(f"{result['domain']} | {result['ip']} | {status_text}")
+    
+    lines.extend(["", f"Total: {len(domains)} dominios, {alive_count} vivos", "", ""])
+    
+    # Escribir directamente al archivo en lugar de usar append_to_unified_output
+    output_file = Config.get_output_filepath()
+    with open(output_file, 'a', encoding='utf-8') as f:
+        f.write('\n'.join(lines))
+
 def run_module_with_time_tracking(module_function, domains: List[str], delay: float, module_name: str):
     """Ejecuta un módulo de escaneo con seguimiento completo de tiempo"""
     total_domains = len(domains)

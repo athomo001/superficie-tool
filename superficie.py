@@ -32,7 +32,7 @@ from utils.common import (
     print_status, colorize_text, ensure_dir, initialize_unified_output,
     group_domains_by_parent, format_domain_groups, append_to_unified_output,
     show_ip_summary, show_only_domain_status, run_module_with_time_tracking,
-    run_virustotal_with_time_tracking
+    run_virustotal_with_time_tracking, quick_domain_status_check
 )
 
 # Importar módulos principales
@@ -177,6 +177,86 @@ def validate_domains(domains: List[str]) -> List[str]:
     
     return unique_domains
 
+def show_colorful_format_menu():
+    """Muestra el menú de formatos de manera llamativa"""
+    print()
+    print("🌈" + "="*60 + "🌈")
+    print(f"{colorize_text('💾 ¡ESCANEO COMPLETADO! 💾', 'green')}")
+    print("🌈" + "="*60 + "🌈")
+    print()
+    print(f"{colorize_text('📁 ¿En qué formato quieres guardar el reporte?', 'cyan')}")
+    print(f"{colorize_text('   (El programa se cerrará después de tu elección)', 'yellow')}")
+    print()
+    print(f"{colorize_text('[1]', 'yellow')} Solo TXT (ya guardado)")
+    print(f"{colorize_text('[2]', 'green')} 🌐 HTML (recomendado)")
+    print(f"{colorize_text('[3]', 'blue')} 📝 Markdown")
+    print(f"{colorize_text('[4]', 'magenta')} 🌐📝 HTML + Markdown")
+    print(f"{colorize_text('[0]', 'red')} ❌ No guardar nada adicional")
+    print()
+    return input(f"{colorize_text('➤ Elige formato:', 'green')} ").strip()
+
+def ask_for_format_after_scan(report_name=None):
+    """Pregunta por el formato después de completar un scan y luego termina"""
+    format_option = show_colorful_format_menu()
+    
+    format_mapping = {
+        "1": None,
+        "2": "html", 
+        "3": "md",
+        "4": "both",
+        "0": None
+    }
+    
+    selected_format = format_mapping.get(format_option, None)
+    
+    if selected_format:
+        print()
+        print_status("Generando reportes en formatos adicionales...", "info")
+        try:
+            from core.report_generator import generate_reports
+            
+            # Usar el archivo de salida generado por el escaneo
+            report_file = Config.get_output_filepath()
+            
+            if os.path.exists(report_file):
+                generated_files = generate_reports(report_file, selected_format, report_name)
+                
+                if generated_files:
+                    print()
+                    # Mostrar resumen del reporte
+                    from utils.common import get_summary_stats
+                    summary = get_summary_stats()
+                    
+                    print(f"{colorize_text('🛡️  RESUMEN DEL REPORTE', 'cyan')}")
+                    print("="*40)
+                    print(f"Estado: {colorize_text(summary.get('status', 'UNKNOWN'), 'green' if summary.get('status') == 'BAJO' else 'yellow')}")
+                    print(f"Dominios: {summary.get('total_domains', 0)} total, {summary.get('alive_domains', 0)} vivos")
+                    print(f"IPs únicas: {summary.get('unique_ips', 0)}")
+                    print(f"Puertos peligrosos: {colorize_text(str(summary.get('dangerous_ports', 0)), 'red' if summary.get('dangerous_ports', 0) > 0 else 'green')}")
+                    print(f"Certificados por vencer: {colorize_text(str(summary.get('expiring_certs', 0)), 'red' if summary.get('expiring_certs', 0) > 0 else 'green')}")
+                    print("="*40)
+                    print()
+                    
+                    for file_path in generated_files:
+                        print_status(f"Generado: {file_path}", "success")
+                    
+                    print()
+                    print(f"{colorize_text('🎉 Reportes generados en:', 'green')} {', '.join(generated_files)}")
+                    print_status(f"Reportes adicionales generados: {len(generated_files)} archivo(s)", "success")
+            else:
+                print_status("No se encontró archivo de reporte para procesar", "warning")
+        except ImportError:
+            print_status("Módulo generador de reportes no disponible", "warning")
+        except Exception as e:
+            print_status(f"Error generando reportes adicionales: {e}", "error")
+    else:
+        print_status("No se generarán reportes adicionales", "info")
+    
+    # Siempre terminar después de elegir formato (o no elegir)
+    print()
+    print_status("¡Gracias por usar Superficie Tool! 👋", "success")
+    return "exit"
+
 def run_interactive_mode(domains: List[str], delay: float, output_format: str = None, report_name: str = None):
     """Ejecuta el modo interactivo"""
     ensure_dir(Config.OUTPUT_DIR)
@@ -187,6 +267,30 @@ def run_interactive_mode(domains: List[str], delay: float, output_format: str = 
         
         if option == "0":
             print_status(f"Resultados guardados en: {Config.get_output_filepath()}", "success")
+            
+            # Si no se especificó formato, preguntar al usuario
+            if not output_format:
+                print()
+                print("📁 ¿En qué formato adicional quieres guardar el reporte?")
+                print()
+                print("[1] Solo TXT (actual)")
+                print("[2] HTML")
+                print("[3] Markdown")
+                print("[4] HTML + Markdown")
+                print("[0] Ninguno adicional")
+                print()
+                
+                format_option = input("➤ Elige formato: ").strip()
+                
+                format_mapping = {
+                    "1": None,
+                    "2": "html", 
+                    "3": "md",
+                    "4": "both",
+                    "0": None
+                }
+                
+                output_format = format_mapping.get(format_option, None)
             
             # Generar reportes en formatos adicionales si se solicita
             if output_format:
@@ -214,39 +318,111 @@ def run_interactive_mode(domains: List[str], delay: float, output_format: str = 
             if not dep_manager.is_available('dns.resolver'):
                 print_status("Para DNS avanzado instala: pip install dnspython", "warning")
             run_module_with_time_tracking(scan_dns, domains, delay, "DNS")
+            # Verificación rápida de estado
+            quick_domain_status_check(domains)
+            # Preguntar por formato después del scan
+            result = ask_for_format_after_scan(report_name)
+            if result == "exit":
+                break
             
         elif option == "2":
             run_module_with_time_tracking(scan_asn, domains, delay, "ASN")
+            # Verificación rápida de estado
+            quick_domain_status_check(domains)
+            # Preguntar por formato después del scan
+            result = ask_for_format_after_scan(report_name)
+            if result == "exit":
+                break
             
         elif option == "3":
             run_module_with_time_tracking(scan_http, domains, delay, "HTTP")
+            # Verificación rápida de estado
+            quick_domain_status_check(domains)
+            # Preguntar por formato después del scan
+            result = ask_for_format_after_scan(report_name)
+            if result == "exit":
+                break
             
         elif option == "4":
             run_module_with_time_tracking(scan_tls, domains, delay, "TLS")
+            # Verificación rápida de estado
+            quick_domain_status_check(domains)
+            # Preguntar por formato después del scan
+            result = ask_for_format_after_scan(report_name)
+            if result == "exit":
+                break
             
         elif option == "5":
             run_module_with_time_tracking(scan_security_headers, domains, delay, "Headers")
+            # Verificación rápida de estado
+            quick_domain_status_check(domains)
+            # Preguntar por formato después del scan
+            result = ask_for_format_after_scan(report_name)
+            if result == "exit":
+                break
             
         elif option == "6":
             run_module_with_time_tracking(scan_ports, domains, delay, "Puertos")
+            # Verificación rápida de estado
+            quick_domain_status_check(domains)
+            # Preguntar por formato después del scan
+            result = ask_for_format_after_scan(report_name)
+            if result == "exit":
+                break
             
         elif option == "7":
             run_module_with_time_tracking(scan_whois, domains, delay, "WHOIS")
+            # Verificación rápida de estado
+            quick_domain_status_check(domains)
+            # Preguntar por formato después del scan
+            result = ask_for_format_after_scan(report_name)
+            if result == "exit":
+                break
             
         elif option == "8":
             run_module_with_time_tracking(scan_subdomains, domains, delay, "Subdominios")
+            # Verificación rápida de estado
+            quick_domain_status_check(domains)
+            # Preguntar por formato después del scan
+            result = ask_for_format_after_scan(report_name)
+            if result == "exit":
+                break
             
         elif option == "9":
             run_module_with_time_tracking(scan_technologies, domains, delay, "Tecnologías")
+            # Verificación rápida de estado
+            quick_domain_status_check(domains)
+            # Preguntar por formato después del scan
+            result = ask_for_format_after_scan(report_name)
+            if result == "exit":
+                break
             
         elif option == "10":
             run_module_with_time_tracking(scan_geolocation, domains, delay, "Geolocalización")
+            # Verificación rápida de estado
+            quick_domain_status_check(domains)
+            # Preguntar por formato después del scan
+            result = ask_for_format_after_scan(report_name)
+            if result == "exit":
+                break
             
         elif option == "11":
             run_module_with_time_tracking(scan_ip_reputation, domains, delay, "Reputación IP")
+            # Verificación rápida de estado
+            quick_domain_status_check(domains)
+            # Preguntar por formato después del scan
+            result = ask_for_format_after_scan(report_name)
+            if result == "exit":
+                break
             
         elif option == "12":
             run_virustotal_with_time_tracking(domains)
+            # Verificación rápida de estado
+            quick_domain_status_check(domains)
+            # Preguntar por formato después del scan
+            result = ask_for_format_after_scan(report_name)
+            if result == "exit":
+                break
             
         elif option == "13":
             print_status("Ejecutando módulos básicos + reconocimiento pasivo (1→12)...", "info")
@@ -273,11 +449,21 @@ def run_interactive_mode(domains: List[str], delay: float, output_format: str = 
             run_virustotal_with_time_tracking(domains)
             
             print_status("¡Escaneo completo de módulos básicos + pasivos finalizado!", "success")
+            # Preguntar por formato después del scan
+            result = ask_for_format_after_scan(report_name)
+            if result == "exit":
+                break
             
         elif option == "14":
             if not dep_manager.is_available('mmh3'):
                 print_status("Para favicon hash instala: pip install mmh3", "warning")
             run_module_with_time_tracking(scan_favicon, domains, delay, "Favicon")
+            # Verificación rápida de estado
+            quick_domain_status_check(domains)
+            # Preguntar por formato después del scan
+            result = ask_for_format_after_scan(report_name)
+            if result == "exit":
+                break
             
         elif option == "15":
             if not dep_manager.is_available('mmh3'):
@@ -291,6 +477,12 @@ def run_interactive_mode(domains: List[str], delay: float, output_format: str = 
                 continue
                 
             run_module_with_time_tracking(lambda d, delay: scan_shodan(d, delay, use_api=True), domains, delay, "Shodan")
+            # Verificación rápida de estado
+            quick_domain_status_check(domains)
+            # Preguntar por formato después del scan
+            result = ask_for_format_after_scan(report_name)
+            if result == "exit":
+                break
             
         elif option.upper() == "A":
             print_status("Ejecutando escaneo COMPLETO (todos los módulos)...", "info")
@@ -345,6 +537,10 @@ def run_interactive_mode(domains: List[str], delay: float, output_format: str = 
                 print_status("💡 Usa opción [S] manualmente si quieres verificar el estado", "info")
             
             print_status("¡Escaneo COMPLETO finalizado!", "success")
+            # Preguntar por formato después del scan
+            result = ask_for_format_after_scan(report_name)
+            if result == "exit":
+                break
             
         elif option.upper() == "I":
             print_status("Mostrando resumen de IPs...", "info")
