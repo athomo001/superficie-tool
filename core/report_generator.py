@@ -806,18 +806,75 @@ class ReportGenerator:
             color: var(--text-color);
         }}
         
-        /* Grilla de resultados de dominios */
+        /* Grilla de resultados de dominios - adaptativa */
         .domains-grid {{
             display: grid;
-            grid-template-columns: repeat(2, 1fr);
             gap: 25px;
             margin-top: 20px;
+            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+            align-items: start;
         }}
         
-        @media (max-width: 768px) {{
+        /* Layouts específicos según cantidad de items */
+        .domains-grid.single-item {{
+            grid-template-columns: 1fr;
+            max-width: 800px;
+            margin: 20px auto 0;
+        }}
+        
+        .domains-grid.two-items {{
+            grid-template-columns: repeat(2, 1fr);
+        }}
+        
+        .domains-grid.multi-items {{
+            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+        }}
+        
+        /* Para pantallas grandes: máximo 2 columnas */
+        @media (min-width: 1200px) {{
             .domains-grid {{
+                grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+                max-width: 100%;
+            }}
+            
+            .domains-grid.single-item {{
+                max-width: 900px;
+            }}
+        }}
+        
+        /* Para tablets: 1-2 columnas según espacio */
+        @media (max-width: 1024px) {{
+            .domains-grid {{
+                grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            }}
+            
+            .domains-grid.single-item {{
+                max-width: 100%;
+                margin: 20px 0 0;
+            }}
+        }}
+        
+        /* Para móviles: siempre 1 columna */
+        @media (max-width: 768px) {{
+            .domains-grid,
+            .domains-grid.single-item,
+            .domains-grid.two-items,
+            .domains-grid.multi-items {{
                 grid-template-columns: 1fr;
                 gap: 20px;
+                max-width: 100%;
+                margin: 20px 0 0;
+            }}
+        }}
+        
+        /* Para móviles pequeños */
+        @media (max-width: 480px) {{
+            .domains-grid,
+            .domains-grid.single-item,
+            .domains-grid.two-items,
+            .domains-grid.multi-items {{
+                grid-template-columns: 1fr;
+                gap: 15px;
             }}
         }}
         
@@ -1049,11 +1106,31 @@ class ReportGenerator:
             const input = document.getElementById('searchInput');
             const filter = input.value.toLowerCase();
             const domains = document.querySelectorAll('.domain-section');
+            const container = document.getElementById('domainsContainer');
             
+            let visibleCount = 0;
             domains.forEach(domain => {
                 const domainName = domain.querySelector('.domain-header h3').textContent.toLowerCase();
-                domain.style.display = domainName.includes(filter) ? 'block' : 'none';
+                const isVisible = domainName.includes(filter);
+                domain.style.display = isVisible ? 'block' : 'none';
+                if (isVisible) visibleCount++;
             });
+            
+            // Ajustar grilla según cantidad visible
+            adjustGridLayout(container, visibleCount);
+        }
+        
+        function adjustGridLayout(container, visibleCount) {
+            // Remover clases existentes
+            container.classList.remove('single-item', 'two-items', 'multi-items');
+            
+            if (visibleCount === 1) {
+                container.classList.add('single-item');
+            } else if (visibleCount === 2) {
+                container.classList.add('two-items');
+            } else {
+                container.classList.add('multi-items');
+            }
         }
         
         function copySection(elementId) {
@@ -1106,6 +1183,11 @@ class ReportGenerator:
         window.addEventListener('DOMContentLoaded', () => {
             const savedTheme = localStorage.getItem('theme') || 'light';
             document.body.setAttribute('data-theme', savedTheme);
+            
+            // Inicializar layout según cantidad de dominios
+            const container = document.getElementById('domainsContainer');
+            const totalDomains = document.querySelectorAll('.domain-section').length;
+            adjustGridLayout(container, totalDomains);
             
             // Auto-expandir TODOS los dominios (vivos y muertos)
             const domains = document.querySelectorAll('.domain-section');
