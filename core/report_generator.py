@@ -643,17 +643,60 @@ class ReportGenerator:
         }}
         
         .header {{
-            text-align: center;
-            margin-bottom: 30px;
-            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 40px;
+            padding: 40px 30px;
             background: var(--card-bg);
-            border-radius: 10px;
-            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            border: 2px solid var(--border-color);
+            min-height: 120px;
+        }}
+        
+        .header-left {{
+            text-align: left;
+            flex: 1;
+        }}
+        
+        .header-right {{
+            flex-shrink: 0;
+            margin-left: 20px;
         }}
         
         .header h1 {{
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
             color: var(--primary-color);
-            margin-bottom: 10px;
+        }}
+        
+        .header p {{
+            font-size: 1.1rem;
+            color: var(--text-color);
+            opacity: 0.8;
+        }}
+        
+        /* Responsive header */
+        @media (max-width: 768px) {{
+            .header {{
+                flex-direction: column;
+                text-align: center;
+                padding: 30px 20px;
+            }}
+            
+            .header-left {{
+                text-align: center;
+                margin-bottom: 20px;
+            }}
+            
+            .header-right {{
+                margin-left: 0;
+            }}
+            
+            .header h1 {{
+                font-size: 2rem;
+            }}
         }}
         
         .theme-toggle {{
@@ -670,10 +713,13 @@ class ReportGenerator:
         
         .badge {{
             display: inline-block;
-            padding: 5px 15px;
-            border-radius: 20px;
-            font-weight: bold;
-            margin: 10px 0;
+            padding: 12px 24px;
+            border-radius: 25px;
+            font-weight: 700;
+            font-size: 1.1rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
         }}
         
         .badge.critico {{ background: var(--danger-color); color: white; }}
@@ -683,23 +729,64 @@ class ReportGenerator:
         
         .kpis {{
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 20px;
-            margin-bottom: 30px;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 25px;
+            margin-bottom: 40px;
+            padding: 30px;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 2px solid var(--border-color);
         }}
         
         .kpi-card {{
-            background: var(--card-bg);
-            padding: 20px;
-            border-radius: 10px;
+            background: var(--bg-color);
+            padding: 30px 20px;
+            border-radius: 12px;
             border: 1px solid var(--border-color);
             text-align: center;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }}
+        
+        .kpi-card:hover {{
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
         }}
         
         .kpi-value {{
-            font-size: 2em;
-            font-weight: bold;
+            font-size: 2.5em;
+            font-weight: 700;
             color: var(--primary-color);
+            margin-bottom: 8px;
+        }}
+        
+        .kpi-card div:last-child {{
+            font-size: 0.95rem;
+            color: var(--text-color);
+            opacity: 0.8;
+            font-weight: 500;
+        }}
+        
+        /* Responsive KPIs */
+        @media (max-width: 1024px) {{
+            .kpis {{
+                grid-template-columns: repeat(2, 1fr);
+                padding: 25px;
+            }}
+        }}
+        
+        @media (max-width: 576px) {{
+            .kpis {{
+                grid-template-columns: 1fr;
+                padding: 20px;
+            }}
+            
+            .kpi-card {{
+                padding: 25px 15px;
+            }}
+            
+            .kpi-value {{
+                font-size: 2.2em;
+            }}
         }}
         
         .filters {{
@@ -719,25 +806,59 @@ class ReportGenerator:
             color: var(--text-color);
         }}
         
+        /* Grilla de resultados de dominios */
+        .domains-grid {{
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 25px;
+            margin-top: 20px;
+        }}
+        
+        @media (max-width: 768px) {{
+            .domains-grid {{
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }}
+        }}
+        
         .domain-section {{
-            margin-bottom: 30px;
-            border: 1px solid var(--border-color);
-            border-radius: 10px;
+            margin-bottom: 0;
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
             overflow: hidden;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }}
+        
+        .domain-section:hover {{
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.1);
         }}
         
         .domain-header {{
             background: var(--card-bg);
-            padding: 15px;
+            padding: 20px;
             cursor: pointer;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            border-bottom: 1px solid var(--border-color);
+        }}
+        
+        .domain-header:hover {{
+            background: var(--primary-color);
+            color: white;
+        }}
+        
+        .domain-header h3 {{
+            margin: 0;
+            font-size: 1.2rem;
+            font-weight: 600;
         }}
         
         .domain-content {{
             display: none;
-            padding: 20px;
+            padding: 25px;
+            background: var(--bg-color);
         }}
         
         .domain-content.active {{
@@ -853,9 +974,13 @@ class ReportGenerator:
     
     <div class="container">
         <div class="header">
-            <h1>🛡️ Superficie Tool - Reporte de Reconocimiento</h1>
-            <p>Fecha: {self.execution_date.strftime('%Y-%m-%d %H:%M:%S')}</p>
-            <div class="badge {criticality.lower()}">{criticality}</div>
+            <div class="header-left">
+                <h1>🛡️ Superficie Tool - Reporte de Reconocimiento</h1>
+                <p>Fecha: {self.execution_date.strftime('%Y-%m-%d %H:%M:%S')}</p>
+            </div>
+            <div class="header-right">
+                <div class="badge {criticality.lower()}">{criticality}</div>
+            </div>
         </div>
         
         <div class="kpis">
@@ -891,7 +1016,7 @@ class ReportGenerator:
             <button class="download-btn" onclick="downloadHTML()">📥 Descargar HTML</button>
         </div>
         
-        <div id="domainsContainer">
+        <div id="domainsContainer" class="domains-grid">
 """
         
         # Generar secciones por dominio
