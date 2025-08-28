@@ -199,7 +199,10 @@ def get_common_paths(url: str) -> Dict:
             "/wp-admin/",
             "/wp-content/",
             "/wp-includes/",
-            "/wp-login.php"
+            "/wp-login.php",
+            "/wp-json/",
+            "/wp-json/wp/v2/users",
+            "/wp-json/wp/v2/posts"
         ],
         "Drupal": [
             "/user/login",
@@ -217,7 +220,24 @@ def get_common_paths(url: str) -> Dict:
             "/api",
             "/api/v1",
             "/rest",
-            "/graphql"
+            "/graphql",
+            "/wp-json/",
+            "/wp-json/wp/v2/",
+            "/api/v2"
+        ],
+        "Backup/Config files": [
+            "/backup/",
+            "/backups/",
+            "/old/",
+            "/test/",
+            "/dev/",
+            "/config/",
+            "/phpinfo.php",
+            "/server-status",
+            "/server-info",
+            "/.env",
+            "/config.php",
+            "/database.yml"
         ]
     }
     

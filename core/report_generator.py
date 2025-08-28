@@ -27,6 +27,7 @@ class DomainData:
     security_headers: Dict[str, bool] = None
     dangerous_ports: List[int] = None
     port_details: List[Dict[str, Any]] = None
+    ports_scanned: bool = False  # Indica si se ejecutó el escaneo de puertos
     whois_data: Dict[str, str] = None
     technologies: List[str] = None
     geolocation: Dict[str, str] = None
@@ -428,6 +429,9 @@ class ReportParser:
     
     def _parse_ports(self, domain: DomainData, content: str):
         """Extrae puertos peligrosos con sus descripciones"""
+        # Marcar que se ejecutó el escaneo de puertos
+        domain.ports_scanned = True
+        
         lines = content.split('\n')
         for line in lines:
             # Buscar líneas con formato "PUERTO XX - Servicio [NIVEL]"
@@ -1417,7 +1421,7 @@ class ReportGenerator:
         if domain.security_headers:
             modules.append(("Headers", self._format_headers_module(domain)))
             
-        if domain.dangerous_ports:
+        if domain.ports_scanned:  # Mostrar siempre si se ejecutó el escaneo
             modules.append(("🚨 Puertos Peligrosos", self._format_ports_module(domain)))
             
         if domain.whois_data:
@@ -1532,7 +1536,7 @@ class ReportGenerator:
     def _format_ports_module(self, domain: DomainData) -> str:
         """Formatea módulo Puertos para HTML"""
         if not domain.dangerous_ports:
-            return "<p>Sin puertos peligrosos detectados</p>"
+            return "<p>✅ Sin puertos peligrosos detectados</p>"
         
         html = "<table><tr><th>Puerto</th><th>Servicio</th><th>Descripción</th><th>Estado</th></tr>"
         
